@@ -1,0 +1,88 @@
+openapi: 3.0.3
+info:
+  title: Architect Hero - Notification Service API
+  version: 1.0.0
+  description: API-First contract for appointment confirmation links (CONFIRMADA / ABORTADA).
+
+tags:
+  - name: Notifications
+    description: Confirmação ou abortamento de consulta via link de e-mail
+
+paths:
+  /api/v1/notifications/{notificationId}/confirm:
+    post:
+      tags:
+        - Notifications
+      operationId: confirmAppointment
+      summary: Confirma a presença do paciente na consulta (CONFIRMADA)
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Consulta confirmada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationConfirmationResponse'
+        '404':
+          description: Notificação não encontrada
+
+  /api/v1/notifications/{notificationId}/abort:
+    post:
+      tags:
+        - Notifications
+      operationId: abortAppointment
+      summary: Aborta/cancela a consulta via link de notificação (ABORTADA)
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Consulta abortada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationConfirmationResponse'
+        '404':
+          description: Notificação não encontrada
+
+components:
+  schemas:
+    ConfirmationStatusDto:
+      type: string
+      enum: [PENDENTE, CONFIRMADA, ABORTADA]
+
+    NotificationConfirmationResponse:
+      type: object
+      required: [notificationId, appointmentId, confirmationStatus, updatedAt]
+      properties:
+        notificationId:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+        confirmationStatus:
+          $ref: '#/components/schemas/ConfirmationStatusDto'
+        updatedAt:
+          type: string
+          format: date-time

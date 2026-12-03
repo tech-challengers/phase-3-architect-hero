@@ -1,0 +1,21 @@
+# `notification-service` — Microsserviço 4 (`@Fabricio Moreira Pedroso`)
+
+## Responsabilidades
+- Consumir eventos do tópico `KafkaTopics.SCHEDULING_EVENTS` (`AppointmentEventPayload`).
+- Persistir projeção local de notificação com nome do médico, especialidade, unidade, data/hora, e-mail/telefone do paciente, endereço da consulta e coluna de confirmação (`ConfirmationStatus`: `PENDENTE`, `CONFIRMADA`, `ABORTADA`).
+- Enviar **e-mail SMTP** com link de confirmação/abortamento (exposto via endpoint REST no serviço) e suporte a notificação SMS.
+- **Scheduler:** Consultar periodicamente consultas próximas para disparar lembretes automáticos.
+- **Retry com Consumer Regular:** Em caso de falha no processamento, republicar no tópico `KafkaTopics.NOTIFICATION_SCHEDULING_RETRY` / `NOTIFICATION_REMINDER_RETRY` utilizando `RetryHeaders` e `RetryPolicy`, encaminhando para `NOTIFICATION_SCHEDULING_DLQ` após esgotar tentativas.
+
+## API-First (OpenAPI Generator)
+- Contrato: [`src/main/resources/openapi/notification-api.yaml`](src/main/resources/openapi/notification-api.yaml)
+- Interfaces e DTOs gerados em `br.com.architecthero.notification.infrastructure.web.{api,dto}` (Spring Boot 4 + Jackson 3).
+
+## Pacote Base Recomendado
+`br.com.architecthero.notification` (`domain`, `application`, `infrastructure`)
+
+## Principais Itens do `commons` Utilizados
+- `ConfirmationStatus` (`PENDENTE`, `CONFIRMADA`, `ABORTADA`), `Specialty`, `ClockProvider`
+- `KafkaTopics` (`SCHEDULING_EVENTS`, `NOTIFICATION_SCHEDULING_RETRY`, `NOTIFICATION_REMINDER_RETRY`, `NOTIFICATION_SCHEDULING_DLQ`, `NOTIFICATION_CONSUMER_GROUP`)
+- `RetryHeaders`, `RetryPolicy`, `EventEnvelope`, `AppointmentEventPayload`
+- `CleanArchitectureRules`

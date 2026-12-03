@@ -1,0 +1,288 @@
+openapi: 3.0.3
+info:
+  title: Architect Hero - Scheduling Service API
+  version: 1.0.0
+  description: API-First contract for Appointments, Availability, Doctors, and Units.
+
+tags:
+  - name: Appointments
+    description: Agendamento, atualização e cancelamento de consultas
+  - name: Availability
+    description: Consulta de médicos e horários disponíveis
+
+paths:
+  /api/v1/availability:
+    get:
+      tags:
+        - Availability
+      operationId: getAvailableDoctorsAndSlots
+      summary: Lista datas e médicos disponíveis para agendamento
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: specialty
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/SpecialtyDto'
+        - name: unitId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista de médicos e horários disponíveis
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DoctorAvailabilityResponse'
+
+  /api/v1/appointments:
+    post:
+      tags:
+        - Appointments
+      operationId: createAppointment
+      summary: Cria um novo agendamento validando disponibilidade, dias úteis e horário comercial
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAppointmentRequest'
+      responses:
+        '201':
+          description: Agendamento criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentResponse'
+        '409':
+          description: Conflito de disponibilidade para o médico/horário
+        '422':
+          description: Regra de negócio violada (final de semana ou fora do horário comercial)
+
+  /api/v1/appointments/{appointmentId}:
+    get:
+      tags:
+        - Appointments
+      operationId: getAppointmentById
+      summary: Busca detalhes de um agendamento
+      parameters:
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Agendamento encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentResponse'
+        '404':
+          description: Agendamento não encontrado
+    put:
+      tags:
+        - Appointments
+      operationId: updateAppointment
+      summary: Atualiza data/horário ou exames de um agendamento
+      parameters:
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAppointmentRequest'
+      responses:
+        '200':
+          description: Agendamento atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentResponse'
+    delete:
+      tags:
+        - Appointments
+      operationId: cancelAppointment
+      summary: Cancela/remove um agendamento
+      parameters:
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Agendamento cancelado
+
+components:
+  schemas:
+    SpecialtyDto:
+      type: string
+      enum: [OTORRINO, DERMATOLOGISTA, CLINICO_GERAL, CARDIOLOGIA, PEDIATRIA, ORTOPEDIA, GINECOLOGIA, OFTALMOLOGIA]
+
+    AppointmentStatusDto:
+      type: string
+      enum: [AGENDADO, CONFIRMADO, CANCELADO, CONCLUIDO, NAO_COMPARECEU]
+
+    AddressDto:
+      type: object
+      required: [street, number, neighborhood, city, state, zipCode]
+      properties:
+        street:
+          type: string
+        number:
+          type: string
+        complement:
+          type: string
+        neighborhood:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+          minLength: 2
+          maxLength: 2
+        zipCode:
+          type: string
+
+    ExamResultDto:
+      type: object
+      required: [examName, result, performedAt]
+      properties:
+        examName:
+          type: string
+        result:
+          type: string
+        performedAt:
+          type: string
+          format: date-time
+        notes:
+          type: string
+
+    DoctorAvailabilityResponse:
+      type: object
+      required: [doctorId, doctorName, specialty, unitId, unitName, availableSlots]
+      properties:
+        doctorId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
+        specialty:
+          $ref: '#/components/schemas/SpecialtyDto'
+        unitId:
+          type: string
+          format: uuid
+        unitName:
+          type: string
+        availableSlots:
+          type: array
+          items:
+            type: string
+            format: date-time
+
+    CreateAppointmentRequest:
+      type: object
+      required: [doctorId, specialty, unitId, appointmentDateTime, patientId, patientEmail, patientPhone, beneficiaryName]
+      properties:
+        doctorId:
+          type: string
+          format: uuid
+        specialty:
+          $ref: '#/components/schemas/SpecialtyDto'
+        unitId:
+          type: string
+          format: uuid
+        appointmentDateTime:
+          type: string
+          format: date-time
+        patientId:
+          type: string
+          format: uuid
+        patientEmail:
+          type: string
+          format: email
+        patientPhone:
+          type: string
+        beneficiaryName:
+          type: string
+        exams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamResultDto'
+
+    UpdateAppointmentRequest:
+      type: object
+      required: [appointmentDateTime, status]
+      properties:
+        appointmentDateTime:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/AppointmentStatusDto'
+        exams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamResultDto'
+
+    AppointmentResponse:
+      type: object
+      required: [id, appointmentDateTime, status, doctorId, doctorName, specialty, unitId, unitName, unitContactEmail, unitAddress, patientId, patientEmail, patientPhone, beneficiaryName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        appointmentDateTime:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/AppointmentStatusDto'
+        doctorId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
+        specialty:
+          $ref: '#/components/schemas/SpecialtyDto'
+        unitId:
+          type: string
+          format: uuid
+        unitName:
+          type: string
+        unitContactEmail:
+          type: string
+          format: email
+        unitAddress:
+          $ref: '#/components/schemas/AddressDto'
+        patientId:
+          type: string
+          format: uuid
+        patientEmail:
+          type: string
+          format: email
+        patientPhone:
+          type: string
+        beneficiaryName:
+          type: string
+        exams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamResultDto'

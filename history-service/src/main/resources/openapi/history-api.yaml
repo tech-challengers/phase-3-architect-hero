@@ -1,0 +1,135 @@
+openapi: 3.0.3
+info:
+  title: Architect Hero - History Service API
+  version: 1.0.0
+  description: API-First contract for querying consolidated patient medical history and exams.
+
+tags:
+  - name: History
+    description: Consulta consolidada do histórico de consultas e exames
+
+paths:
+  /api/v1/history/patients/{patientId}/appointments:
+    get:
+      tags:
+        - History
+      operationId: getPatientAppointmentHistory
+      summary: Lista o histórico de consultas e exames realizados de um paciente
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Histórico do paciente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppointmentHistoryResponse'
+
+  /api/v1/history/appointments/{appointmentId}:
+    get:
+      tags:
+        - History
+      operationId: getAppointmentHistoryById
+      summary: Busca o registro histórico consolidado de uma consulta específica
+      parameters:
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Histórico da consulta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentHistoryResponse'
+        '404':
+          description: Registro histórico não encontrado
+
+components:
+  schemas:
+    AddressHistoryDto:
+      type: object
+      required: [street, number, neighborhood, city, state, zipCode]
+      properties:
+        street:
+          type: string
+        number:
+          type: string
+        complement:
+          type: string
+        neighborhood:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        zipCode:
+          type: string
+
+    ExamHistoryDto:
+      type: object
+      required: [examName, result, performedAt]
+      properties:
+        examName:
+          type: string
+        result:
+          type: string
+        performedAt:
+          type: string
+          format: date-time
+        notes:
+          type: string
+
+    AppointmentHistoryResponse:
+      type: object
+      required: [appointmentId, appointmentDateTime, status, doctorId, doctorName, specialty, unitId, unitName, unitContactEmail, unitAddress, patientId, patientEmail, patientPhone, beneficiaryName]
+      properties:
+        appointmentId:
+          type: string
+          format: uuid
+        appointmentDateTime:
+          type: string
+          format: date-time
+        status:
+          type: string
+        doctorId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
+        specialty:
+          type: string
+        unitId:
+          type: string
+          format: uuid
+        unitName:
+          type: string
+        unitContactEmail:
+          type: string
+          format: email
+        unitAddress:
+          $ref: '#/components/schemas/AddressHistoryDto'
+        patientId:
+          type: string
+          format: uuid
+        patientEmail:
+          type: string
+          format: email
+        patientPhone:
+          type: string
+        beneficiaryName:
+          type: string
+        exams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamHistoryDto'

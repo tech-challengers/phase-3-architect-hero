@@ -1,0 +1,230 @@
+openapi: 3.0.3
+info:
+  title: Architect Hero - Auth Service API
+  version: 1.0.0
+  description: API-First contract for Authentication (JWT + RBAC) and User CRUD.
+
+tags:
+  - name: Auth
+    description: Autenticação e emissão de token JWT com RBAC
+  - name: Users
+    description: CRUD de usuários (MÉDICO, ENFERMEIRA, PACIENTE)
+
+paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Auth
+      operationId: login
+      summary: Autentica usuário e retorna token JWT com role RBAC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Autenticação realizada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '401':
+          description: Credenciais inválidas
+
+  /api/v1/users:
+    post:
+      tags:
+        - Users
+      operationId: createUser
+      summary: Cadastra um novo usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Usuário criado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+    get:
+      tags:
+        - Users
+      operationId: listUsers
+      summary: Lista usuários cadastrados
+      responses:
+        '200':
+          description: Lista de usuários
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserResponse'
+
+  /api/v1/users/{userId}:
+    get:
+      tags:
+        - Users
+      operationId: getUserById
+      summary: Busca usuário por ID
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Usuário encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '404':
+          description: Usuário não encontrado
+    put:
+      tags:
+        - Users
+      operationId: updateUser
+      summary: Atualiza dados de um usuário
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: Usuário atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+    delete:
+      tags:
+        - Users
+      operationId: deleteUser
+      summary: Remove um usuário
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Usuário removido
+
+components:
+  schemas:
+    UserRoleDto:
+      type: string
+      enum: [MEDICO, ENFERMEIRA, PACIENTE]
+
+    MaritalStatusDto:
+      type: string
+      enum: [SOLTEIRO, CASADO, DIVORCIADO, VIUVO, UNIAO_ESTAVEL]
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+
+    AuthTokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresInSeconds, role]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresInSeconds:
+          type: integer
+          format: int64
+        role:
+          $ref: '#/components/schemas/UserRoleDto'
+
+    CreateUserRequest:
+      type: object
+      required: [name, email, password, role, birthDate, maritalStatus, phone]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        role:
+          $ref: '#/components/schemas/UserRoleDto'
+        birthDate:
+          type: string
+          format: date
+        maritalStatus:
+          $ref: '#/components/schemas/MaritalStatusDto'
+        phone:
+          type: string
+
+    UpdateUserRequest:
+      type: object
+      required: [name, email, role, birthDate, maritalStatus, phone]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRoleDto'
+        birthDate:
+          type: string
+          format: date
+        maritalStatus:
+          $ref: '#/components/schemas/MaritalStatusDto'
+        phone:
+          type: string
+
+    UserResponse:
+      type: object
+      required: [id, name, email, role, birthDate, maritalStatus, phone]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRoleDto'
+        birthDate:
+          type: string
+          format: date
+        maritalStatus:
+          $ref: '#/components/schemas/MaritalStatusDto'
+        phone:
+          type: string

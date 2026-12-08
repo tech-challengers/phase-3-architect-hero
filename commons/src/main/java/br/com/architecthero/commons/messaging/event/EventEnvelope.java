@@ -3,6 +3,7 @@ package br.com.architecthero.commons.messaging.event;
 import br.com.architecthero.commons.domain.enums.AggregateType;
 import br.com.architecthero.commons.domain.enums.EventOperation;
 import br.com.architecthero.commons.domain.exception.ValidationException;
+import br.com.architecthero.commons.domain.model.UuidGenerator;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -53,7 +54,7 @@ public record EventEnvelope<T>(
             T payload
     ) {
         return new EventEnvelope<>(
-                UUID.randomUUID(),
+                UuidGenerator.generate(),
                 eventType,
                 aggregateType,
                 aggregateId,

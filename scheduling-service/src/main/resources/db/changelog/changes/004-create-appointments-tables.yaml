@@ -1,0 +1,211 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-create-appointments-table
+      author: caio.paiva
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: appointments
+      changes:
+        - createTable:
+            tableName: appointments
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: appointment_date_time
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: doctor_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_appointments_doctor
+                    references: doctors(id)
+              - column:
+                  name: doctor_name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: specialty
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_appointments_unit
+                    references: care_units(id)
+              - column:
+                  name: unit_name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_contact_email
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_street
+                  type: VARCHAR(200)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_number
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_complement
+                  type: VARCHAR(120)
+              - column:
+                  name: unit_neighborhood
+                  type: VARCHAR(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_city
+                  type: VARCHAR(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_state
+                  type: VARCHAR(2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_zip_code
+                  type: VARCHAR(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: patient_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: patient_name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: patient_email
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: patient_phone
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: beneficiary_name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 004-create-appointment-exams-table
+      author: caio.paiva
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: appointment_exams
+      changes:
+        - createTable:
+            tableName: appointment_exams
+            columns:
+              - column:
+                  name: appointment_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_appointment_exams_appointment
+                    references: appointments(id)
+              - column:
+                  name: exam_order
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: exam_name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: result
+                  type: ${text.type}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: performed_at
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: notes
+                  type: ${text.type}
+        - addPrimaryKey:
+            tableName: appointment_exams
+            columnNames: appointment_id, exam_order
+            constraintName: pk_appointment_exams
+  - changeSet:
+      id: 004-idx-appointments-doctor-datetime
+      author: caio.paiva
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                tableName: appointments
+                indexName: idx_appointments_doctor_datetime
+      changes:
+        - createIndex:
+            tableName: appointments
+            indexName: idx_appointments_doctor_datetime
+            columns:
+              - column:
+                  name: doctor_id
+              - column:
+                  name: appointment_date_time
+  - changeSet:
+      id: 004-idx-appointments-patient
+      author: caio.paiva
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                tableName: appointments
+                indexName: idx_appointments_patient_id
+      changes:
+        - createIndex:
+            tableName: appointments
+            indexName: idx_appointments_patient_id
+            columns:
+              - column:
+                  name: patient_id

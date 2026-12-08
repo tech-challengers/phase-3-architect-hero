@@ -15,7 +15,7 @@ public record UuidId(UUID value) implements Identifier<UUID> {
     }
 
     public static UuidId generate() {
-        return new UuidId(UUID.randomUUID());
+        return new UuidId(UuidGenerator.generate());
     }
 
     public static UuidId fromString(String raw) {

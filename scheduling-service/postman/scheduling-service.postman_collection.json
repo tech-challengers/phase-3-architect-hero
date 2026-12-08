@@ -1,0 +1,302 @@
+{
+  "info": {
+    "_postman_id": "dbb1f290-9571-4c28-9c0b-dc9a6d9ac51f",
+    "name": "Architect Hero - Scheduling Service",
+    "description": "Smoke and CRUD requests for the local H2 profile. Start the service with --spring.profiles.active=local; authentication is intentionally bypassed in this profile.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8082" },
+    { "key": "demoUnitId", "value": "0193a000-0000-7000-8000-000000000002" },
+    { "key": "demoDoctorId", "value": "0193a000-0000-7000-8000-000000000003" },
+    { "key": "patientId", "value": "0193a000-0000-7000-8000-000000000006" },
+    { "key": "appointmentDay", "value": "" },
+    { "key": "appointmentDateTime", "value": "" },
+    { "key": "unitId", "value": "" },
+    { "key": "doctorId", "value": "" },
+    { "key": "appointmentId", "value": "" },
+    { "key": "unitName", "value": "" },
+    { "key": "doctorEmail", "value": "" },
+    { "key": "doctorCrm", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Preparar cenários",
+      "item": [
+        {
+          "name": "Unidades de demonstração",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/units"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lista unidades com sucesso', () => pm.response.to.have.status(200));",
+                  "const unit = pm.response.json().find(item => item.name === 'Unidade Demonstracao');",
+                  "pm.test('Dados de demonstração disponíveis', () => pm.expect(unit).to.exist);",
+                  "if (unit) pm.collectionVariables.set('demoUnitId', unit.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Médicos de demonstração",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/doctors?activeOnly=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lista médicos com sucesso', () => pm.response.to.have.status(200));",
+                  "const doctor = pm.response.json().find(item => item.email === 'maria.oliveira@demonstracao.med.br');",
+                  "pm.test('Médico de demonstração disponível', () => pm.expect(doctor).to.exist);",
+                  "if (doctor) pm.collectionVariables.set('demoDoctorId', doctor.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Disponibilidade do médico de demonstração",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const day = new Date();",
+                  "day.setUTCDate(day.getUTCDate() + 1);",
+                  "while ([0, 6].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate() + 1);",
+                  "pm.collectionVariables.set('appointmentDay', day.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Consulta disponibilidade com sucesso', () => pm.response.to.have.status(200));",
+                  "pm.test('Há horários para o médico de demonstração', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/availability?date={{appointmentDay}}&unitId={{demoUnitId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unidades",
+      "item": [
+        {
+          "name": "Criar unidade",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = Date.now();",
+                  "pm.collectionVariables.set('unitName', `Unidade Postman ${suffix}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unidade criada', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('unitId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{unitName}}\",\n  \"contactEmail\": \"postman@architecthero.dev\",\n  \"phone\": \"1133334444\",\n  \"address\": {\n    \"street\": \"Rua dos Testes\",\n    \"number\": \"123\",\n    \"complement\": \"Sala 4\",\n    \"neighborhood\": \"Centro\",\n    \"city\": \"Sao Paulo\",\n    \"state\": \"SP\",\n    \"zipCode\": \"01001000\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/units"
+          }
+        },
+        {
+          "name": "Consultar unidade",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/units/{{unitId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Unidade encontrada', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Atualizar unidade",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{unitName}} Atualizada\",\n  \"contactEmail\": \"postman@architecthero.dev\",\n  \"phone\": \"1133334444\",\n  \"address\": {\n    \"street\": \"Rua dos Testes\",\n    \"number\": \"123\",\n    \"neighborhood\": \"Centro\",\n    \"city\": \"Sao Paulo\",\n    \"state\": \"SP\",\n    \"zipCode\": \"01001000\"\n  },\n  \"active\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/units/{{unitId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Unidade atualizada', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Listar unidades",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/v1/units?activeOnly=false" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista unidades', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Desativar unidade",
+          "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/v1/units/{{unitId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Unidade desativada', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Médicos",
+      "item": [
+        {
+          "name": "Criar médico",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["const suffix = Date.now();", "pm.collectionVariables.set('doctorEmail', `medico.${suffix}@postman.dev`);", "pm.collectionVariables.set('doctorCrm', `CRM-SP-${suffix}`);"] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Médico criado', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('doctorId', pm.response.json().id);"] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dr. Postman\",\n  \"email\": \"{{doctorEmail}}\",\n  \"phone\": \"11988887777\",\n  \"crm\": \"{{doctorCrm}}\",\n  \"specialty\": \"CARDIOLOGIA\",\n  \"unitId\": \"{{demoUnitId}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/doctors"
+          }
+        },
+        {
+          "name": "Consultar médico",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/v1/doctors/{{doctorId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Médico encontrado', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Listar médicos",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/v1/doctors?activeOnly=false&unitId={{demoUnitId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista médicos', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Atualizar médico",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dr. Postman Atualizado\",\n  \"email\": \"{{doctorEmail}}\",\n  \"phone\": \"11988887777\",\n  \"specialty\": \"CARDIOLOGIA\",\n  \"unitId\": \"{{demoUnitId}}\",\n  \"active\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/doctors/{{doctorId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Médico atualizado', () => pm.response.to.have.status(200));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Agendamentos",
+      "item": [
+        {
+          "name": "Criar agendamento",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const day = new Date();",
+                  "day.setUTCDate(day.getUTCDate() + 1);",
+                  "while ([0, 6].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate() + 1);",
+                  "const date = day.toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('appointmentDay', date);",
+                  "pm.collectionVariables.set('appointmentDateTime', `${date}T10:00:00-03:00`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Agendamento criado', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('appointmentId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctorId\": \"{{doctorId}}\",\n  \"specialty\": \"CARDIOLOGIA\",\n  \"unitId\": \"{{demoUnitId}}\",\n  \"appointmentDateTime\": \"{{appointmentDateTime}}\",\n  \"patientId\": \"{{patientId}}\",\n  \"patientEmail\": \"paciente@postman.dev\",\n  \"patientPhone\": \"11999998888\",\n  \"beneficiaryName\": \"Paciente Postman\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/appointments"
+          }
+        },
+        {
+          "name": "Consultar agendamento",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/v1/appointments/{{appointmentId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Agendamento encontrado', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Listar agendamentos",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/v1/appointments?patientId={{patientId}}&doctorId={{doctorId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista agendamentos', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Atualizar agendamento",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointmentDateTime\": \"{{appointmentDay}}T10:30:00-03:00\",\n  \"status\": \"CONFIRMADO\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/appointments/{{appointmentId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Agendamento atualizado', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Cancelar agendamento",
+          "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/v1/appointments/{{appointmentId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Agendamento cancelado', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Desativar médico criado",
+      "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/v1/doctors/{{doctorId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Médico desativado', () => pm.response.to.have.status(204));"] } }]
+    }
+  ]
+}

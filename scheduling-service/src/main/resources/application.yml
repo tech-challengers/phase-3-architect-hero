@@ -1,0 +1,47 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: scheduling-service
+  profiles:
+    group:
+      test-no-security: test,no-security
+
+  # TODO [Infra & auth-service - @Nico & event-producer-service - @Mayara]:
+  #  Alinhar URL, porta e credenciais definitivas do PostgreSQL compartilhado (Auth & Scheduling)
+  #  no Docker Compose da plataforma.
+  datasource:
+    url: ${SCHEDULING_DB_URL:jdbc:postgresql://localhost:5432/architect_hero_scheduling}
+    username: ${SCHEDULING_DB_USERNAME:postgres}
+    password: ${SCHEDULING_DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+scheduling:
+  security:
+    jwt:
+      # TODO [auth-service - @Nico]: Substituir pelo segredo compartilhado ou chave pública oficial do auth-service.
+      secret: ${JWT_SECRET:architect-hero-dev-jwt-secret-key-at-least-32-bytes-long}
+      expected-issuer: ${JWT_ISSUER:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized

@@ -1,0 +1,92 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-create-doctors-table
+      author: caio.paiva
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: doctors
+      changes:
+        - createTable:
+            tableName: doctors
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: UUID
+              - column:
+                  name: name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: email
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: phone
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: crm
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: specialty
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_doctors_unit
+                    references: care_units(id)
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 003-idx-doctors-specialty-unit
+      author: caio.paiva
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - indexExists:
+                tableName: doctors
+                indexName: idx_doctors_specialty_unit_active
+      changes:
+        - createIndex:
+            tableName: doctors
+            indexName: idx_doctors_specialty_unit_active
+            columns:
+              - column:
+                  name: specialty
+              - column:
+                  name: unit_id
+              - column:
+                  name: active

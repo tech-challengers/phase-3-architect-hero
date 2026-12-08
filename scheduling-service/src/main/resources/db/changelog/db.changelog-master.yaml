@@ -1,0 +1,26 @@
+databaseChangeLog:
+  # TODO [auth-service - @Nico & event-producer-service - @Mayara]:
+  #  Este banco PostgreSQL é compartilhado entre auth-service, scheduling-service e event-producer-service.
+  #  O Liquibase utiliza DATABASECHANGELOGLOCK para travamento distribuído no startup e preConditions
+  #  (onFail: MARK_RAN) para que tabelas compartilhadas (ex.: outbox_events) sejam ignoradas com segurança
+  #  pelo serviço subsequente que subir caso já existam.
+  - property:
+      name: text.type
+      value: TEXT
+      dbms: postgresql
+  - property:
+      name: text.type
+      value: VARCHAR(65535)
+      dbms: h2
+  - include:
+      file: db/changelog/changes/001-create-addresses-table.yaml
+  - include:
+      file: db/changelog/changes/002-create-care-units-table.yaml
+  - include:
+      file: db/changelog/changes/003-create-doctors-table.yaml
+  - include:
+      file: db/changelog/changes/004-create-appointments-tables.yaml
+  - include:
+      file: db/changelog/changes/005-create-outbox-events-table.yaml
+  - include:
+      file: db/changelog/changes/006-local-demo-data.yaml

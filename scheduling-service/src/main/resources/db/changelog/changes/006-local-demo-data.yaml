@@ -1,0 +1,96 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-local-demo-data
+      author: caio.paiva
+      context: "@local"
+      changes:
+        - insert:
+            tableName: addresses
+            columns:
+              - column:
+                  name: id
+                  value: "0193a000-0000-7000-8000-000000000001"
+              - column:
+                  name: street
+                  value: "Avenida Paulista"
+              - column:
+                  name: number
+                  value: "1000"
+              - column:
+                  name: complement
+                  value: "8o andar"
+              - column:
+                  name: neighborhood
+                  value: "Bela Vista"
+              - column:
+                  name: city
+                  value: "Sao Paulo"
+              - column:
+                  name: state
+                  value: "SP"
+              - column:
+                  name: zip_code
+                  value: "01310100"
+        - insert:
+            tableName: care_units
+            columns:
+              - column:
+                  name: id
+                  value: "0193a000-0000-7000-8000-000000000002"
+              - column:
+                  name: name
+                  value: "Unidade Demonstracao"
+              - column:
+                  name: contact_email
+                  value: "contato@demonstracao.med.br"
+              - column:
+                  name: phone
+                  value: "1133334444"
+              - column:
+                  name: address_id
+                  value: "0193a000-0000-7000-8000-000000000001"
+              - column:
+                  name: active
+                  valueBoolean: true
+              - column:
+                  name: created_at
+                  valueComputed: CURRENT_TIMESTAMP
+              - column:
+                  name: updated_at
+                  valueComputed: CURRENT_TIMESTAMP
+        - insert:
+            tableName: doctors
+            columns:
+              - column:
+                  name: id
+                  value: "0193a000-0000-7000-8000-000000000003"
+              - column:
+                  name: user_id
+                  value: "0193a000-0000-7000-8000-000000000004"
+              - column:
+                  name: name
+                  value: "Dra. Maria Oliveira"
+              - column:
+                  name: email
+                  value: "maria.oliveira@demonstracao.med.br"
+              - column:
+                  name: phone
+                  value: "11988887777"
+              - column:
+                  name: crm
+                  value: "CRM-SP-123456"
+              - column:
+                  name: specialty
+                  value: "CARDIOLOGIA"
+              - column:
+                  name: unit_id
+                  value: "0193a000-0000-7000-8000-000000000002"
+              - column:
+                  name: active
+                  valueBoolean: true
+              - column:
+                  name: created_at
+                  valueComputed: CURRENT_TIMESTAMP
+              - column:
+                  name: updated_at
+                  valueComputed: CURRENT_TIMESTAMP

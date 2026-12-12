@@ -9,6 +9,10 @@ tags:
     description: Agendamento, atualização e cancelamento de consultas
   - name: Availability
     description: Consulta de médicos e horários disponíveis
+  - name: Doctors
+    description: Cadastro e gerenciamento de médicos e especialidades
+  - name: Units
+    description: Cadastro e gerenciamento de unidades de atendimento e endereços
 
 paths:
   /api/v1/availability:
@@ -46,6 +50,44 @@ paths:
                   $ref: '#/components/schemas/DoctorAvailabilityResponse'
 
   /api/v1/appointments:
+    get:
+      tags:
+        - Appointments
+      operationId: listAppointments
+      summary: Lista agendamentos com filtros opcionais e escopo baseado em RBAC
+      parameters:
+        - name: patientId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: doctorId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AppointmentStatusDto'
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Lista de agendamentos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppointmentResponse'
     post:
       tags:
         - Appointments
@@ -132,6 +174,227 @@ paths:
         '204':
           description: Agendamento cancelado
 
+  /api/v1/doctors:
+    post:
+      tags:
+        - Doctors
+      operationId: createDoctor
+      summary: Cadastra um novo médico e sua especialidade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDoctorRequest'
+      responses:
+        '201':
+          description: Médico cadastrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorResponse'
+        '409':
+          description: Médico já cadastrado com este CRM ou e-mail
+    get:
+      tags:
+        - Doctors
+      operationId: listDoctors
+      summary: Lista médicos cadastrados
+      parameters:
+        - name: specialty
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/SpecialtyDto'
+        - name: unitId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: activeOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Lista de médicos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DoctorResponse'
+
+  /api/v1/doctors/{doctorId}:
+    get:
+      tags:
+        - Doctors
+      operationId: getDoctorById
+      summary: Busca detalhes de um médico
+      parameters:
+        - name: doctorId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Médico encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorResponse'
+        '404':
+          description: Médico não encontrado
+    put:
+      tags:
+        - Doctors
+      operationId: updateDoctor
+      summary: Atualiza dados de um médico
+      parameters:
+        - name: doctorId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDoctorRequest'
+      responses:
+        '200':
+          description: Médico atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorResponse'
+    delete:
+      tags:
+        - Doctors
+      operationId: deactivateDoctor
+      summary: Desativa/remove um médico
+      parameters:
+        - name: doctorId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Médico desativado
+
+  /api/v1/units:
+    post:
+      tags:
+        - Units
+      operationId: createUnit
+      summary: Cadastra uma nova unidade de atendimento com endereço
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUnitRequest'
+      responses:
+        '201':
+          description: Unidade cadastrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitResponse'
+    get:
+      tags:
+        - Units
+      operationId: listUnits
+      summary: Lista unidades de atendimento
+      parameters:
+        - name: activeOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Lista de unidades
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UnitResponse'
+
+  /api/v1/units/{unitId}:
+    get:
+      tags:
+        - Units
+      operationId: getUnitById
+      summary: Busca detalhes de uma unidade de atendimento
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Unidade encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitResponse'
+        '404':
+          description: Unidade não encontrada
+    put:
+      tags:
+        - Units
+      operationId: updateUnit
+      summary: Atualiza dados e endereço de uma unidade de atendimento
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUnitRequest'
+      responses:
+        '200':
+          description: Unidade atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitResponse'
+    delete:
+      tags:
+        - Units
+      operationId: deactivateUnit
+      summary: Desativa/remove uma unidade de atendimento
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Unidade desativada
+
 components:
   schemas:
     SpecialtyDto:
@@ -148,20 +411,29 @@ components:
       properties:
         street:
           type: string
+          minLength: 1
+          maxLength: 200
         number:
           type: string
+          minLength: 1
+          maxLength: 30
         complement:
           type: string
+          maxLength: 120
         neighborhood:
           type: string
+          minLength: 1
+          maxLength: 120
         city:
           type: string
+          minLength: 1
+          maxLength: 120
         state:
           type: string
-          minLength: 2
-          maxLength: 2
+          pattern: '^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$'
         zipCode:
           type: string
+          pattern: '^\d{5}-?\d{3}$'
 
     ExamResultDto:
       type: object
@@ -169,13 +441,18 @@ components:
       properties:
         examName:
           type: string
+          minLength: 1
+          maxLength: 150
         result:
           type: string
+          minLength: 1
+          maxLength: 65535
         performedAt:
           type: string
           format: date-time
         notes:
           type: string
+          maxLength: 65535
 
     DoctorAvailabilityResponse:
       type: object
@@ -220,10 +497,15 @@ components:
         patientEmail:
           type: string
           format: email
+          maxLength: 150
         patientPhone:
           type: string
+          minLength: 1
+          maxLength: 20
         beneficiaryName:
           type: string
+          minLength: 1
+          maxLength: 150
         exams:
           type: array
           items:
@@ -286,3 +568,142 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ExamResultDto'
+
+    CreateDoctorRequest:
+      type: object
+      required: [name, email, phone, crm, specialty, unitId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        crm:
+          type: string
+          minLength: 4
+          maxLength: 30
+        specialty:
+          $ref: '#/components/schemas/SpecialtyDto'
+        unitId:
+          type: string
+          format: uuid
+
+    UpdateDoctorRequest:
+      type: object
+      required: [name, email, phone, specialty, unitId, active]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        specialty:
+          $ref: '#/components/schemas/SpecialtyDto'
+        unitId:
+          type: string
+          format: uuid
+        active:
+          type: boolean
+
+    DoctorResponse:
+      type: object
+      required: [id, name, email, phone, crm, specialty, unitId, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        crm:
+          type: string
+        specialty:
+          $ref: '#/components/schemas/SpecialtyDto'
+        unitId:
+          type: string
+          format: uuid
+        active:
+          type: boolean
+
+    CreateUnitRequest:
+      type: object
+      required: [name, contactEmail, phone, address]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        contactEmail:
+          type: string
+          format: email
+          maxLength: 150
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        address:
+          $ref: '#/components/schemas/AddressDto'
+
+    UpdateUnitRequest:
+      type: object
+      required: [name, contactEmail, phone, address, active]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        contactEmail:
+          type: string
+          format: email
+          maxLength: 150
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        address:
+          $ref: '#/components/schemas/AddressDto'
+        active:
+          type: boolean
+
+    UnitResponse:
+      type: object
+      required: [id, name, contactEmail, phone, address, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        contactEmail:
+          type: string
+          format: email
+        phone:
+          type: string
+        address:
+          $ref: '#/components/schemas/AddressDto'
+        active:
+          type: boolean

@@ -24,3 +24,23 @@
 - `RoleConstants`, `AuthenticatedUser`, `SecurityContextPort`
 - `OutboxEventData`, `EventEnvelope`, `AppointmentEventPayload`, `DoctorEventPayload`, `UnitEventPayload`, `KafkaTopics`
 - `CleanArchitectureRules`
+
+## Execução local com H2
+
+O perfil `local` usa H2 persistido em `scheduling-service/data/scheduling`, executa
+as migrations Liquibase e inclui uma unidade e um médico de demonstração. Ele
+também desabilita autenticação e autorização para uso exclusivamente local.
+
+```bash
+mvn -pl scheduling-service -am package
+java -jar scheduling-service/target/scheduling-service-1.0.0-SNAPSHOT.jar --spring.profiles.active=local
+```
+
+A API fica em `http://localhost:8082`; a interface Swagger fica em
+`http://localhost:8082/swagger-ui/index.html`. Importe
+[`postman/scheduling-service.postman_collection.json`](postman/scheduling-service.postman_collection.json)
+no Postman para percorrer os endpoints com requests e corpos de exemplo.
+
+Os testes de integração de segurança usam `test` e H2 em memória. O perfil
+agrupado `test-no-security` (inclui `test` e `no-security`) libera os endpoints
+e injeta um usuário de teste para validar fluxos sem JWT; ambos têm cobertura.

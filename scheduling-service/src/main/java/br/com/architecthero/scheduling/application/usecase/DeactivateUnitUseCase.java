@@ -8,7 +8,7 @@ import br.com.architecthero.commons.domain.exception.EntityNotFoundException;
 import br.com.architecthero.commons.security.AuthenticatedUser;
 import br.com.architecthero.commons.security.SecurityContextPort;
 import br.com.architecthero.scheduling.application.command.DeactivateUnitCommand;
-import br.com.architecthero.scheduling.application.port.out.TransactionRunnerPort;
+import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.scheduling.domain.model.CareUnit;
 import br.com.architecthero.scheduling.domain.repository.CareUnitRepositoryPort;
 

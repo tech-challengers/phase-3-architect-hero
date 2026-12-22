@@ -123,7 +123,7 @@ class TransactionalOutboxAtomicityIntegrationTest {
     void givenExistingTablesWhenRunningLiquibaseAgainThenPreConditionsSkipSafely() {
         SpringLiquibase secondServiceLiquibase = new SpringLiquibase();
         secondServiceLiquibase.setDataSource(dataSource);
-        secondServiceLiquibase.setChangeLog("classpath:db/changelog/db.changelog-master.yaml");
+        secondServiceLiquibase.setChangeLog("classpath:db/changelog/db.changelog-master.xml");
 
         assertThatCode(secondServiceLiquibase::afterPropertiesSet).doesNotThrowAnyException();
     }

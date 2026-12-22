@@ -137,7 +137,7 @@ paths:
       tags:
         - Appointments
       operationId: updateAppointment
-      summary: Atualiza data/horário ou exames de um agendamento
+      summary: Atualiza os dados de um agendamento ou reagenda para um novo registro
       parameters:
         - name: appointmentId
           in: path
@@ -153,7 +153,7 @@ paths:
               $ref: '#/components/schemas/UpdateAppointmentRequest'
       responses:
         '200':
-          description: Agendamento atualizado
+          description: Agendamento atualizado; se a data/hora mudou, contém o novo agendamento criado
           content:
             application/json:
               schema:
@@ -173,6 +173,45 @@ paths:
       responses:
         '204':
           description: Agendamento cancelado
+
+  /api/v1/appointments/{appointmentId}/confirmation:
+    post:
+      tags:
+        - Appointments
+      operationId: receiveAppointmentConfirmation
+      summary: Recebe a confirmação ou cancelamento do paciente enviado pelo serviço de notificação
+      description: Requer o segredo compartilhado do serviço de notificação. Um reagendamento deve ser confirmado usando o novo appointmentId retornado.
+      parameters:
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-Notification-Service-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentConfirmationRequest'
+      responses:
+        '200':
+          description: Status de confirmação atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentResponse'
+        '403':
+          description: Chave de serviço inválida
+        '404':
+          description: Agendamento não encontrado
+        '422':
+          description: Transição de status inválida
 
   /api/v1/doctors:
     post:
@@ -513,7 +552,7 @@ components:
 
     UpdateAppointmentRequest:
       type: object
-      required: [appointmentDateTime, status]
+      required: [appointmentDateTime]
       properties:
         appointmentDateTime:
           type: string
@@ -524,6 +563,17 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ExamResultDto'
+
+    AppointmentConfirmationRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/AppointmentConfirmationStatusDto'
+
+    AppointmentConfirmationStatusDto:
+      type: string
+      enum: [CONFIRMADO, CANCELADO]
 
     AppointmentResponse:
       type: object

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "dbb1f290-9571-4c28-9c0b-dc9a6d9ac51f",
     "name": "Architect Hero - Scheduling Service",
-    "description": "Smoke and CRUD requests for the local H2 profile. Start the service with --spring.profiles.active=local; authentication is intentionally bypassed in this profile.",
+    "description": "Smoke and CRUD requests for the local H2 profile. Start the service with --spring.profiles.active=local; set notificationServiceKey to NOTIFICATION_CALLBACK_SECRET for the confirmation request.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -17,7 +17,8 @@
     { "key": "appointmentId", "value": "" },
     { "key": "unitName", "value": "" },
     { "key": "doctorEmail", "value": "" },
-    { "key": "doctorCrm", "value": "" }
+    { "key": "doctorCrm", "value": "" },
+    { "key": "notificationServiceKey", "value": "" }
   ],
   "item": [
     {
@@ -279,12 +280,29 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"appointmentDateTime\": \"{{appointmentDay}}T10:30:00-03:00\",\n  \"status\": \"CONFIRMADO\"\n}",
+              "raw": "{\n  \"appointmentDateTime\": \"{{appointmentDay}}T10:30:00-03:00\",\n  \"status\": \"AGENDADO\"\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": "{{baseUrl}}/api/v1/appointments/{{appointmentId}}"
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Agendamento atualizado', () => pm.response.to.have.status(200));"] } }]
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Agendamento reagendado', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('appointmentId', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "Receber confirmação do serviço de notificação",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Notification-Service-Key", "value": "{{notificationServiceKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMADO\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/appointments/{{appointmentId}}/confirmation"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Confirmação recebida', () => pm.response.to.have.status(200));"] } }]
         },
         {
           "name": "Cancelar agendamento",

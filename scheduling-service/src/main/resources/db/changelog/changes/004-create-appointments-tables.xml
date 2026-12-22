@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd"
+                   logicalFilePath="db/changelog/changes/004-create-appointments-tables.yaml">
+    <changeSet id="004-create-appointments-table" author="caio.paiva">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="appointments"/>
+            </not>
+        </preConditions>
+        <createTable tableName="appointments">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="appointment_date_time" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="doctor_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_appointments_doctor" references="doctors(id)"/>
+            </column>
+            <column name="doctor_name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="specialty" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_appointments_unit" references="care_units(id)"/>
+            </column>
+            <column name="unit_name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_contact_email" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_street" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_number" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_complement" type="VARCHAR(120)"/>
+            <column name="unit_neighborhood" type="VARCHAR(120)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_city" type="VARCHAR(120)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_state" type="VARCHAR(2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_zip_code" type="VARCHAR(8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="patient_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="patient_name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="patient_email" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="patient_phone" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="beneficiary_name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="004-create-appointment-exams-table" author="caio.paiva">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="appointment_exams"/>
+            </not>
+        </preConditions>
+        <createTable tableName="appointment_exams">
+            <column name="appointment_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_appointment_exams_appointment"
+                             references="appointments(id)"/>
+            </column>
+            <column name="exam_order" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="exam_name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="result" type="${text.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="performed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="notes" type="${text.type}"/>
+        </createTable>
+        <addPrimaryKey tableName="appointment_exams" columnNames="appointment_id, exam_order"
+                       constraintName="pk_appointment_exams"/>
+    </changeSet>
+    <changeSet id="004-idx-appointments-doctor-datetime" author="caio.paiva">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="appointments" indexName="idx_appointments_doctor_datetime"/>
+            </not>
+        </preConditions>
+        <createIndex tableName="appointments" indexName="idx_appointments_doctor_datetime">
+            <column name="doctor_id"/>
+            <column name="appointment_date_time"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="004-idx-appointments-patient" author="caio.paiva">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="appointments" indexName="idx_appointments_patient_id"/>
+            </not>
+        </preConditions>
+        <createIndex tableName="appointments" indexName="idx_appointments_patient_id">
+            <column name="patient_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

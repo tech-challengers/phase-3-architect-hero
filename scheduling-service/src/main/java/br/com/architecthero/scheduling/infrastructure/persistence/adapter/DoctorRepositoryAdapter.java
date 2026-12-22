@@ -37,6 +37,11 @@ public class DoctorRepositoryAdapter implements DoctorRepositoryPort {
     }
 
     @Override
+    public Optional<Doctor> findByIdForScheduling(UUID id) {
+        return jpaRepository.findByIdForScheduling(id).map(PersistenceMapper::toDomain);
+    }
+
+    @Override
     public List<Doctor> findByFilters(Specialty specialty, UUID unitId, boolean activeOnly) {
         Specification<DoctorJpaEntity> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -60,6 +65,11 @@ public class DoctorRepositoryAdapter implements DoctorRepositoryPort {
     @Override
     public boolean existsByCrmIgnoreCase(String crm) {
         return jpaRepository.existsByCrmIgnoreCase(crm);
+    }
+
+    @Override
+    public boolean existsByUserId(UUID userId) {
+        return jpaRepository.existsByUserId(userId);
     }
 
     @Override

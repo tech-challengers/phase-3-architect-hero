@@ -3,7 +3,7 @@ package br.com.architecthero.scheduling.infrastructure.config;
 import br.com.architecthero.commons.application.ClockProvider;
 import br.com.architecthero.commons.application.EventPublisher;
 import br.com.architecthero.commons.security.SecurityContextPort;
-import br.com.architecthero.scheduling.application.port.out.TransactionRunnerPort;
+import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.scheduling.application.usecase.CancelAppointmentUseCase;
 import br.com.architecthero.scheduling.application.usecase.CreateAppointmentUseCase;
 import br.com.architecthero.scheduling.application.usecase.CreateDoctorUseCase;
@@ -17,6 +17,7 @@ import br.com.architecthero.scheduling.application.usecase.GetUnitUseCase;
 import br.com.architecthero.scheduling.application.usecase.ListAppointmentsUseCase;
 import br.com.architecthero.scheduling.application.usecase.ListDoctorsUseCase;
 import br.com.architecthero.scheduling.application.usecase.ListUnitsUseCase;
+import br.com.architecthero.scheduling.application.usecase.ReceiveAppointmentConfirmationUseCase;
 import br.com.architecthero.scheduling.application.usecase.UpdateAppointmentUseCase;
 import br.com.architecthero.scheduling.application.usecase.UpdateDoctorUseCase;
 import br.com.architecthero.scheduling.application.usecase.UpdateUnitUseCase;
@@ -58,6 +59,8 @@ public class UseCaseConfig {
     @Bean
     public UpdateAppointmentUseCase updateAppointmentUseCase(
             AppointmentRepositoryPort appointmentRepository,
+            DoctorRepositoryPort doctorRepository,
+            CareUnitRepositoryPort unitRepository,
             EventPublisher eventPublisher,
             TransactionRunnerPort transactionRunner,
             SecurityContextPort securityContext,
@@ -65,6 +68,8 @@ public class UseCaseConfig {
     ) {
         return new UpdateAppointmentUseCase(
                 appointmentRepository,
+                doctorRepository,
+                unitRepository,
                 eventPublisher,
                 transactionRunner,
                 securityContext,
@@ -85,6 +90,21 @@ public class UseCaseConfig {
                 eventPublisher,
                 transactionRunner,
                 securityContext,
+                clockProvider
+        );
+    }
+
+    @Bean
+    public ReceiveAppointmentConfirmationUseCase receiveAppointmentConfirmationUseCase(
+            AppointmentRepositoryPort appointmentRepository,
+            EventPublisher eventPublisher,
+            TransactionRunnerPort transactionRunner,
+            ClockProvider clockProvider
+    ) {
+        return new ReceiveAppointmentConfirmationUseCase(
+                appointmentRepository,
+                eventPublisher,
+                transactionRunner,
                 clockProvider
         );
     }

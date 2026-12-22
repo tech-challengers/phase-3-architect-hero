@@ -70,6 +70,32 @@ As APIs REST (`auth-service`, `scheduling-service`, `notification-service` e `hi
 - Durante o build (`mvn compile` / `mvn package`), o `openapi-generator-maven-plugin` (`7.28.0`) gera automaticamente em `target/generated-sources/openapi` as interfaces `*Api` (`interfaceOnly=true`, `useSpringBoot4=true`, `useJackson3=true`) e os DTOs no pacote `infrastructure.web`.
 - Os controllers de cada serviço devem apenas implementar as interfaces `*Api` geradas, mantendo o contrato OpenAPI como fonte única de verdade.
 
+## Docker e infraestrutura local
+
+O `docker-compose.yml` na raiz orquestra PostgreSQL, Kafka e os cinco módulos de serviço.
+Cada serviço tem seu próprio Dockerfile e compila também a dependência `commons` a partir
+do contexto da raiz. As imagens finais usam Java 25 JRE Alpine e executam JARs finos com
+dependências externas em `lib/`, sem carregar um fat JAR. `commons` é uma biblioteca
+compartilhada, portanto não é um container ou serviço independente.
+
+```bash
+docker compose up --build -d
+docker compose ps
+docker compose down
+```
+
+Portas locais: Auth `8081`, Scheduling `8082`, Event Producer `8083`, Notification `8084`
+e History `8085`. Para subir somente a infraestrutura e executar as aplicações fora do Docker:
+
+```bash
+docker compose up -d postgres kafka
+```
+
+Aplicações executadas fora do Docker usam `localhost:5432` e `localhost:9092`. Os módulos
+Auth, Event Producer, Notification e History têm atualmente apenas o bootstrap Spring Boot
+necessário para gerar e iniciar as imagens; suas funcionalidades de negócio seguem pendentes.
+As collections Postman ficam em [`postman/`](postman/), centralizadas na raiz do monorepo.
+
 ---
 
 ## Governança e Fluxo de Trabalho (Git / PR)
@@ -81,4 +107,4 @@ As APIs REST (`auth-service`, `scheduling-service`, `notification-service` e `hi
   ```bash
   mvn clean package
   ```
-- **Empacotamento executável:** Os `pom.xml` dos 5 microsserviços estão com `<skip>true</skip>` no `spring-boot-maven-plugin` enquanto não possuem a classe `@SpringBootApplication`. Ao iniciar a implementação de um microsserviço, altere `<skip>false</skip>` (ou remova a tag `<skip>`) no `pom.xml` correspondente.
+- **Empacotamento executável:** Os cinco módulos de serviço têm bootstraps `@SpringBootApplication` e geram imagens pelo compose da raiz. As funcionalidades de negócio dos módulos além de Scheduling ainda precisam ser implementadas.

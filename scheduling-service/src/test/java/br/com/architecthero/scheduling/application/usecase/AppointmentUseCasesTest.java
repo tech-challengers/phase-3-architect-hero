@@ -14,13 +14,14 @@ import br.com.architecthero.commons.domain.vo.PhoneNumber;
 import br.com.architecthero.commons.domain.vo.TimeSlot;
 import br.com.architecthero.commons.security.SecurityContextPort;
 import br.com.architecthero.scheduling.TestFixtures;
+import br.com.architecthero.scheduling.application.command.AppointmentConfirmationCommand;
 import br.com.architecthero.scheduling.application.command.CancelAppointmentCommand;
 import br.com.architecthero.scheduling.application.command.CreateAppointmentCommand;
 import br.com.architecthero.scheduling.application.command.GetAppointmentQuery;
 import br.com.architecthero.scheduling.application.command.GetAvailabilityQuery;
 import br.com.architecthero.scheduling.application.command.ListAppointmentsQuery;
 import br.com.architecthero.scheduling.application.command.UpdateAppointmentCommand;
-import br.com.architecthero.scheduling.application.port.out.TransactionRunnerPort;
+import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.scheduling.application.result.AppointmentResult;
 import br.com.architecthero.scheduling.application.result.DoctorAvailabilityResult;
 import br.com.architecthero.scheduling.domain.model.Appointment;
@@ -74,6 +75,7 @@ class AppointmentUseCasesTest {
 
     private CreateAppointmentUseCase createUseCase;
     private UpdateAppointmentUseCase updateUseCase;
+    private ReceiveAppointmentConfirmationUseCase confirmationUseCase;
     private CancelAppointmentUseCase cancelUseCase;
     private GetAppointmentUseCase getUseCase;
     private ListAppointmentsUseCase listUseCase;
@@ -89,7 +91,11 @@ class AppointmentUseCasesTest {
                 eventPublisher, directTransactionRunner, securityContext, clockProvider
         );
         updateUseCase = new UpdateAppointmentUseCase(
-                appointmentRepository, eventPublisher, directTransactionRunner, securityContext, clockProvider
+                appointmentRepository, doctorRepository, unitRepository, eventPublisher,
+                directTransactionRunner, securityContext, clockProvider
+        );
+        confirmationUseCase = new ReceiveAppointmentConfirmationUseCase(
+                appointmentRepository, eventPublisher, directTransactionRunner, clockProvider
         );
         cancelUseCase = new CancelAppointmentUseCase(
                 appointmentRepository, eventPublisher, directTransactionRunner, securityContext, clockProvider
@@ -109,7 +115,7 @@ class AppointmentUseCasesTest {
     void givenPatientSchedulingForSelfWhenSlotIsFreeThenCreatesAndPublishesEvent() {
         UUID patientId = UUID.randomUUID();
         when(securityContext.requireCurrentUser()).thenReturn(TestFixtures.patientUser(patientId));
-        when(doctorRepository.findById(doctor.getId().value())).thenReturn(Optional.of(doctor));
+        when(doctorRepository.findByIdForScheduling(doctor.getId().value())).thenReturn(Optional.of(doctor));
         when(unitRepository.findById(unit.getId().value())).thenReturn(Optional.of(unit));
         when(appointmentRepository.findByDoctorAndDateTimeRange(any(), any(), any())).thenReturn(List.of());
         when(appointmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -160,7 +166,7 @@ class AppointmentUseCasesTest {
     void givenConflictingSlotWhenCreatingThenThrowsConflictException() {
         UUID patientId = UUID.randomUUID();
         when(securityContext.requireCurrentUser()).thenReturn(TestFixtures.nurseUser());
-        when(doctorRepository.findById(doctor.getId().value())).thenReturn(Optional.of(doctor));
+        when(doctorRepository.findByIdForScheduling(doctor.getId().value())).thenReturn(Optional.of(doctor));
         when(unitRepository.findById(unit.getId().value())).thenReturn(Optional.of(unit));
 
         Appointment existing = Appointment.schedule(
@@ -239,7 +245,6 @@ class AppointmentUseCasesTest {
         appointment.clearDomainEvents();
         when(securityContext.requireCurrentUser()).thenReturn(TestFixtures.doctorUser());
         when(appointmentRepository.findById(appointment.getId().value())).thenReturn(Optional.of(appointment));
-        when(appointmentRepository.findByDoctorAndDateTimeRange(any(), any(), any())).thenReturn(List.of(appointment));
         when(appointmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         AppointmentResult result = updateUseCase.execute(new UpdateAppointmentCommand(
@@ -252,6 +257,110 @@ class AppointmentUseCasesTest {
         assertThat(result.status()).isEqualTo(AppointmentStatus.CONCLUIDO);
         assertThat(result.exams()).hasSize(1);
         verify(eventPublisher).publishAll(any());
+    }
+
+    @Test
+    @DisplayName("Given an appointment moved to another slot When updating Then cancels the original and creates a new appointment")
+    void givenRescheduledAppointmentWhenUpdatingThenReplacesTheOriginal() {
+        UUID patientId = UUID.randomUUID();
+        Appointment original = Appointment.schedule(
+                new TimeSlot(LocalDateTime.of(2026, 12, 8, 14, 0)),
+                doctor, Specialty.CARDIOLOGIA, unit, patientId, "Owner",
+                new Email("owner@email.com"), new PhoneNumber("11988887777"), new FullName("Owner Patient"),
+                List.of(), TestFixtures.FIXED_NOW_LOCAL, TestFixtures.FIXED_NOW_INSTANT
+        );
+        original.clearDomainEvents();
+
+        when(securityContext.requireCurrentUser()).thenReturn(TestFixtures.patientUser(patientId));
+        when(appointmentRepository.findById(original.getId().value())).thenReturn(Optional.of(original));
+        when(appointmentRepository.findByDoctorAndDateTimeRange(any(), any(), any())).thenReturn(List.of(original));
+        when(doctorRepository.findByIdForScheduling(doctor.getId().value())).thenReturn(Optional.of(doctor));
+        when(unitRepository.findById(unit.getId().value())).thenReturn(Optional.of(unit));
+        when(appointmentRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AppointmentResult replacement = updateUseCase.execute(new UpdateAppointmentCommand(
+                original.getId().value(),
+                LocalDateTime.of(2026, 12, 8, 15, 0),
+                AppointmentStatus.AGENDADO,
+                null
+        ));
+
+        assertThat(original.getStatus()).isEqualTo(AppointmentStatus.CANCELADO);
+        assertThat(replacement.id()).isNotEqualTo(original.getId().value());
+        assertThat(replacement.status()).isEqualTo(AppointmentStatus.AGENDADO);
+        assertThat(replacement.appointmentDateTime()).isEqualTo(LocalDateTime.of(2026, 12, 8, 15, 0));
+        verify(appointmentRepository, org.mockito.Mockito.times(2)).save(any(Appointment.class));
+        verify(eventPublisher, org.mockito.Mockito.times(2)).publishAll(any());
+    }
+
+    @Test
+    @DisplayName("Given an occupied target slot When rescheduling Then keeps the original appointment active")
+    void givenOccupiedTargetSlotWhenReschedulingThenDoesNotCancelOriginal() {
+        UUID patientId = UUID.randomUUID();
+        Appointment original = Appointment.schedule(
+                new TimeSlot(LocalDateTime.of(2026, 12, 8, 14, 0)),
+                doctor, Specialty.CARDIOLOGIA, unit, patientId, "Owner",
+                new Email("owner@email.com"), new PhoneNumber("11988887777"), new FullName("Owner Patient"),
+                List.of(), TestFixtures.FIXED_NOW_LOCAL, TestFixtures.FIXED_NOW_INSTANT
+        );
+        Appointment conflict = Appointment.schedule(
+                new TimeSlot(LocalDateTime.of(2026, 12, 8, 15, 0)),
+                doctor, Specialty.CARDIOLOGIA, unit, UUID.randomUUID(), "Other",
+                new Email("other@email.com"), new PhoneNumber("11977776666"), new FullName("Other Patient"),
+                List.of(), TestFixtures.FIXED_NOW_LOCAL, TestFixtures.FIXED_NOW_INSTANT
+        );
+        original.clearDomainEvents();
+        conflict.clearDomainEvents();
+
+        when(securityContext.requireCurrentUser()).thenReturn(TestFixtures.patientUser(patientId));
+        when(appointmentRepository.findById(original.getId().value())).thenReturn(Optional.of(original));
+        when(appointmentRepository.findByDoctorAndDateTimeRange(any(), any(), any()))
+                .thenReturn(List.of(original, conflict));
+
+        assertThatThrownBy(() -> updateUseCase.execute(new UpdateAppointmentCommand(
+                original.getId().value(),
+                LocalDateTime.of(2026, 12, 8, 15, 0),
+                AppointmentStatus.AGENDADO,
+                null
+        ))).isInstanceOf(ConflictException.class);
+
+        assertThat(original.getStatus()).isEqualTo(AppointmentStatus.AGENDADO);
+        verify(appointmentRepository, never()).save(any());
+        verify(eventPublisher, never()).publishAll(any());
+    }
+
+    @Test
+    @DisplayName("Given a notification confirmation When status is CONFIRMADO or CANCELADO Then updates the appointment")
+    void givenNotificationConfirmationWhenReceivedThenUpdatesAppointmentStatus() {
+        Appointment appointment = Appointment.schedule(
+                new TimeSlot(LocalDateTime.of(2026, 12, 8, 14, 0)),
+                doctor, Specialty.CARDIOLOGIA, unit, UUID.randomUUID(), "Owner",
+                new Email("owner@email.com"), new PhoneNumber("11988887777"), new FullName("Owner Patient"),
+                List.of(), TestFixtures.FIXED_NOW_LOCAL, TestFixtures.FIXED_NOW_INSTANT
+        );
+        appointment.clearDomainEvents();
+        when(appointmentRepository.findById(appointment.getId().value())).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AppointmentResult confirmed = confirmationUseCase.execute(new AppointmentConfirmationCommand(
+                appointment.getId().value(), AppointmentStatus.CONFIRMADO
+        ));
+        AppointmentResult cancelled = confirmationUseCase.execute(new AppointmentConfirmationCommand(
+                appointment.getId().value(), AppointmentStatus.CANCELADO
+        ));
+
+        assertThat(confirmed.status()).isEqualTo(AppointmentStatus.CONFIRMADO);
+        assertThat(cancelled.status()).isEqualTo(AppointmentStatus.CANCELADO);
+        verify(eventPublisher, org.mockito.Mockito.times(2)).publishAll(any());
+    }
+
+    @Test
+    @DisplayName("Given an unsupported notification status When received Then rejects it")
+    void givenUnsupportedNotificationStatusWhenReceivedThenRejectsIt() {
+        assertThatThrownBy(() -> confirmationUseCase.execute(new AppointmentConfirmationCommand(
+                UUID.randomUUID(), AppointmentStatus.CONCLUIDO
+        ))).isInstanceOf(br.com.architecthero.commons.domain.exception.BusinessRuleException.class)
+                .hasMessageContaining("CONFIRMADO ou CANCELADO");
     }
 
     @Test

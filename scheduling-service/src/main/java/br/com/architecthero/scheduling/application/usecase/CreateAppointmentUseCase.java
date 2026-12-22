@@ -14,7 +14,7 @@ import br.com.architecthero.commons.security.AuthenticatedUser;
 import br.com.architecthero.commons.security.SecurityContextPort;
 import br.com.architecthero.scheduling.application.command.CreateAppointmentCommand;
 import br.com.architecthero.scheduling.application.mapper.SchedulingResultMapper;
-import br.com.architecthero.scheduling.application.port.out.TransactionRunnerPort;
+import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.scheduling.application.result.AppointmentResult;
 import br.com.architecthero.scheduling.domain.model.Appointment;
 import br.com.architecthero.scheduling.domain.model.CareUnit;
@@ -70,7 +70,7 @@ public class CreateAppointmentUseCase implements UseCase<CreateAppointmentComman
         }
 
         return transactionRunner.executeInTransaction(() -> {
-            Doctor doctor = doctorRepository.findById(command.doctorId())
+            Doctor doctor = doctorRepository.findByIdForScheduling(command.doctorId())
                     .orElseThrow(() -> new EntityNotFoundException("Doctor", command.doctorId()));
             CareUnit unit = unitRepository.findById(command.unitId())
                     .orElseThrow(() -> new EntityNotFoundException("CareUnit", command.unitId()));

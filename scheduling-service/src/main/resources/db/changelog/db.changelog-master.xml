@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <property name="text.type" value="TEXT" dbms="postgresql"/>
+    <property name="text.type" value="VARCHAR(65535)" dbms="h2"/>
+
+    <include file="db/changelog/changes/001-create-addresses-table.xml"/>
+    <include file="db/changelog/changes/002-create-care-units-table.xml"/>
+    <include file="db/changelog/changes/003-create-doctors-table.xml"/>
+    <include file="db/changelog/changes/004-create-appointments-tables.xml"/>
+    <include file="db/changelog/changes/005-create-outbox-events-table.xml"/>
+    <include file="db/changelog/changes/006-local-demo-data.xml"/>
+    <include file="db/changelog/changes/007-unique-resources.xml"/>
+</databaseChangeLog>

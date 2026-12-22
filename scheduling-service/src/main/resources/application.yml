@@ -28,7 +28,7 @@ spring:
 
   liquibase:
     enabled: true
-    change-log: classpath:db/changelog/db.changelog-master.yaml
+    change-log: classpath:db/changelog/db.changelog-master.xml
 
 scheduling:
   security:
@@ -36,6 +36,7 @@ scheduling:
       # TODO [auth-service - @Nico]: Substituir pelo segredo compartilhado ou chave pública oficial do auth-service.
       secret: ${JWT_SECRET:architect-hero-dev-jwt-secret-key-at-least-32-bytes-long}
       expected-issuer: ${JWT_ISSUER:}
+    notification-callback-secret: ${NOTIFICATION_CALLBACK_SECRET:}
 
 management:
   endpoints:

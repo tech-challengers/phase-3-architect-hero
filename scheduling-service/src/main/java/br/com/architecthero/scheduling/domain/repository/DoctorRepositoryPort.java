@@ -13,7 +13,11 @@ public interface DoctorRepositoryPort {
 
     Optional<Doctor> findById(UUID id);
 
+    Optional<Doctor> findByIdForScheduling(UUID id);
+
     List<Doctor> findByFilters(Specialty specialty, UUID unitId, boolean activeOnly);
+
+    boolean existsByUserId(UUID userId);
 
     boolean existsByCrmIgnoreCase(String crm);
 

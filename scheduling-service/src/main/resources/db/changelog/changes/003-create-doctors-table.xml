@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd"
+                   logicalFilePath="db/changelog/changes/003-create-doctors-table.yaml">
+    <changeSet id="003-create-doctors-table" author="caio.paiva">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="doctors"/>
+            </not>
+        </preConditions>
+        <createTable tableName="doctors">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="UUID"/>
+            <column name="name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="email" type="VARCHAR(150)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="phone" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="crm" type="VARCHAR(30)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="specialty" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_doctors_unit" references="care_units(id)"/>
+            </column>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="003-idx-doctors-specialty-unit" author="caio.paiva">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="doctors" indexName="idx_doctors_specialty_unit_active"/>
+            </not>
+        </preConditions>
+        <createIndex tableName="doctors" indexName="idx_doctors_specialty_unit_active">
+            <column name="specialty"/>
+            <column name="unit_id"/>
+            <column name="active"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

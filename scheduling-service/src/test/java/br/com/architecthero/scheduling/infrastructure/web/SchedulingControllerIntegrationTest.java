@@ -100,6 +100,21 @@ class SchedulingControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("Given an invalid notification-service key When posting a confirmation Then returns 403")
+    void givenInvalidNotificationServiceKeyWhenPostingConfirmationThenReturnsForbidden() throws Exception {
+        mockMvc.perform(post("/api/v1/appointments/{id}/confirmation", UUID.randomUUID())
+                        .header("X-Notification-Service-Key", "invalid-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "CONFIRMADO"
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
     @DisplayName("Given end-to-end hospital scheduling workflow When executing API calls Then enforces RBAC, business rules, persistence, and Outbox events")
     void givenEndToEndSchedulingWorkflowWhenExecutingThenPersistsEntitiesAndOutboxEvents() throws Exception {
         String unitRequestJson = """
@@ -140,8 +155,10 @@ class SchedulingControllerIntegrationTest {
         UUID unitId = UUID.fromString(objectMapper.readTree(unitResult.getResponse().getContentAsString()).get("id").asText());
 
         // MEDICO creates Doctor -> 201 + DOCTOR_CREATED outbox event
+        UUID doctorUserId = UUID.randomUUID();
         String doctorRequestJson = """
                 {
+                  "userId": "%s",
                   "name": "Dr. Carlos Silva",
                   "email": "carlos@hospital.com",
                   "phone": "11988887777",
@@ -149,7 +166,7 @@ class SchedulingControllerIntegrationTest {
                   "specialty": "CARDIOLOGIA",
                   "unitId": "%s"
                 }
-                """.formatted(unitId);
+                """.formatted(doctorUserId, unitId);
 
         // PACIENTE cannot create Doctor -> 403
         mockMvc.perform(post("/api/v1/doctors")
@@ -167,6 +184,26 @@ class SchedulingControllerIntegrationTest {
                 .andReturn();
 
         UUID doctorId = UUID.fromString(objectMapper.readTree(doctorResult.getResponse().getContentAsString()).get("id").asText());
+
+        String duplicateDoctorRequestJson = """
+                {
+                  "userId": "%s",
+                  "name": "Dr. Carlos Silva",
+                  "email": "carlos.duplicado@hospital.com",
+                  "phone": "11988887777",
+                  "crm": "CRM-SP-999998",
+                  "specialty": "CARDIOLOGIA",
+                  "unitId": "%s"
+                }
+                """.formatted(doctorUserId, unitId);
+
+        mockMvc.perform(post("/api/v1/doctors")
+                        .header(HttpHeaders.AUTHORIZATION, doctorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(duplicateDoctorRequestJson))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DOCTOR_USER_ALREADY_EXISTS"));
+        assertThat(doctorRepository.count()).isEqualTo(1);
 
         // PACIENTE queries availability for Tuesday 2026-12-08
         mockMvc.perform(get("/api/v1/availability")
@@ -289,19 +326,52 @@ class SchedulingControllerIntegrationTest {
 
         UUID secondApptId = UUID.fromString(objectMapper.readTree(secondApptResult.getResponse().getContentAsString()).get("id").asText());
 
-        mockMvc.perform(delete("/api/v1/appointments/{id}", secondApptId)
+        MvcResult rescheduleResult = mockMvc.perform(put("/api/v1/appointments/{id}", secondApptId)
+                        .header(HttpHeaders.AUTHORIZATION, patientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "appointmentDateTime": "2026-12-08T16:30:00-03:00",
+                                  "status": "AGENDADO"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("AGENDADO"))
+                .andReturn();
+        UUID rescheduledApptId = UUID.fromString(
+                objectMapper.readTree(rescheduleResult.getResponse().getContentAsString()).get("id").asText()
+        );
+        assertThat(rescheduledApptId).isNotEqualTo(secondApptId);
+        assertThat(appointmentRepository.findById(secondApptId).orElseThrow().getStatus())
+                .isEqualTo(br.com.architecthero.commons.domain.enums.AppointmentStatus.CANCELADO);
+
+        mockMvc.perform(post("/api/v1/appointments/{id}/confirmation", rescheduledApptId)
+                        .header("X-Notification-Service-Key", "test-notification-service-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "CONFIRMADO"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMADO"));
+
+        mockMvc.perform(delete("/api/v1/appointments/{id}", rescheduledApptId)
                         .header(HttpHeaders.AUTHORIZATION, patientToken))
                 .andExpect(status().isNoContent());
 
         // Verify Outbox events recorded in the same database
         List<OutboxEventJpaEntity> outboxEvents = outboxRepository.findByStatusOrderByCreatedAtAsc(OutboxStatus.PENDING);
-        assertThat(outboxEvents).hasSize(6);
+        assertThat(outboxEvents).hasSize(9);
         assertThat(outboxEvents).extracting(OutboxEventJpaEntity::getEventType).containsExactly(
                 EventTypes.UNIT_CREATED,
                 EventTypes.DOCTOR_CREATED,
                 EventTypes.APPOINTMENT_CREATED,
                 EventTypes.APPOINTMENT_UPDATED,
                 EventTypes.APPOINTMENT_CREATED,
+                EventTypes.APPOINTMENT_DELETED,
+                EventTypes.APPOINTMENT_CREATED,
+                EventTypes.APPOINTMENT_UPDATED,
                 EventTypes.APPOINTMENT_DELETED
         );
         assertThat(outboxEvents.get(0).getTopic()).isEqualTo(KafkaTopics.REGISTRATION_EVENTS);

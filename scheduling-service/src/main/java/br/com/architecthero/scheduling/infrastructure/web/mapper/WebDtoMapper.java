@@ -19,6 +19,7 @@ import br.com.architecthero.scheduling.application.result.DoctorResult;
 import br.com.architecthero.scheduling.application.result.UnitResult;
 import br.com.architecthero.scheduling.infrastructure.web.dto.AddressDto;
 import br.com.architecthero.scheduling.infrastructure.web.dto.AppointmentResponse;
+import br.com.architecthero.scheduling.infrastructure.web.dto.AppointmentConfirmationStatusDto;
 import br.com.architecthero.scheduling.infrastructure.web.dto.AppointmentStatusDto;
 import br.com.architecthero.scheduling.infrastructure.web.dto.CreateAppointmentRequest;
 import br.com.architecthero.scheduling.infrastructure.web.dto.CreateDoctorRequest;
@@ -68,7 +69,7 @@ public class WebDtoMapper {
                 appointmentId,
                 toLocalDateTime(request.getAppointmentDateTime()),
                 toDomain(request.getStatus()),
-                toDomainExams(request.getExams())
+                request.getExams() == null ? null : toDomainExams(request.getExams())
         );
     }
 
@@ -177,6 +178,10 @@ public class WebDtoMapper {
     }
 
     public AppointmentStatus toDomain(AppointmentStatusDto dto) {
+        return dto == null ? null : AppointmentStatus.valueOf(dto.name());
+    }
+
+    public AppointmentStatus toDomain(AppointmentConfirmationStatusDto dto) {
         return dto == null ? null : AppointmentStatus.valueOf(dto.name());
     }
 

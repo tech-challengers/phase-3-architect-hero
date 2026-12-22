@@ -4,6 +4,7 @@
 - Consumir eventos do tópico `KafkaTopics.SCHEDULING_EVENTS` (`AppointmentEventPayload`).
 - Persistir projeção local de notificação com nome do médico, especialidade, unidade, data/hora, e-mail/telefone do paciente, endereço da consulta e coluna de confirmação (`ConfirmationStatus`: `PENDENTE`, `CONFIRMADA`, `ABORTADA`).
 - Enviar **e-mail SMTP** com link de confirmação/abortamento (exposto via endpoint REST no serviço) e suporte a notificação SMS.
+- Após a resposta do paciente, enviar o novo status ao `scheduling-service` em `POST /api/v1/appointments/{appointmentId}/confirmation`, mapeando `CONFIRMADA` para `CONFIRMADO` e `ABORTADA` para `CANCELADO`. Usar o identificador atual do agendamento e o header `X-Notification-Service-Key`, configurado com o mesmo segredo `NOTIFICATION_CALLBACK_SECRET`.
 - **Scheduler:** Consultar periodicamente consultas próximas para disparar lembretes automáticos.
 - **Retry com Consumer Regular:** Em caso de falha no processamento, republicar no tópico `KafkaTopics.NOTIFICATION_SCHEDULING_RETRY` / `NOTIFICATION_REMINDER_RETRY` utilizando `RetryHeaders` e `RetryPolicy`, encaminhando para `NOTIFICATION_SCHEDULING_DLQ` após esgotar tentativas.
 

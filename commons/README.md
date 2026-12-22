@@ -5,6 +5,12 @@ O módulo `commons` concentra os blocos de construção **DDD**, portas de **Cle
 > [!NOTE]
 > Este módulo é **livre de frameworks** (Spring Web, JPA, Kafka, Servlet), mantendo a camada de domínio e aplicação 100% pura e testável.
 
+## Limites do Shared Kernel
+
+O `commons` contém somente conceitos estáveis realmente compartilhados entre bounded contexts (por exemplo, tipos de identificador, value objects básicos, segurança e contratos de eventos). `AppointmentStatus`, `Specialty` e `AppointmentEventPayload` permanecem compartilhados porque são parte do contrato consumido por notificação e histórico; mudanças neles afetam esses consumidores e devem ser tratadas como evolução de contrato.
+
+Entidades, políticas e casos de uso próprios do agendamento (`Appointment`, `SchedulingPolicy`, disponibilidade e regras de reagendamento) pertencem ao `scheduling-service` e não devem migrar para `commons`. Colocá-los no kernel compartilhado faria os demais serviços dependerem do modelo e das regras de um bounded context específico. Não há dependência de Spring, JPA, Servlet ou Kafka no código de produção de `commons`; as regras ArchUnit verificam sua direção arquitetural.
+
 ---
 
 ## Mapa de Pacotes
@@ -49,7 +55,7 @@ Todas herdam de `DomainException` (com `code`, `message` e `details`):
 - `EventOperation`: `CREATED`, `UPDATED`, `DELETED`.
 
 ### 5. `br.com.architecthero.commons.application` (Portas de Clean Architecture)
-- `UseCase<I, O>`, `CommandUseCase<I>`, `QueryUseCase<O>`: Interfaces padronizadas para casos de uso.
+- `UseCase<I, O>`, `CommandUseCase<I>`, `QueryUseCase<O>`, `TransactionRunnerPort`: Interfaces agnósticas de framework para casos de uso e transações.
 - `ClockProvider`: Abstração de relógio (`America/Sao_Paulo` por padrão) para testes determinísticos.
 - `EventPublisher`: Porta de saída para envio/gravação de `DomainEvent`s.
 - `PageRequest` e `PageResult<T>`: Paginação agnóstica de framework.

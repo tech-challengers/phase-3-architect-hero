@@ -16,10 +16,11 @@ spring:
 
   liquibase:
     enabled: true
-    change-log: classpath:db/changelog/db.changelog-master.yaml
+    change-log: classpath:db/changelog/db.changelog-master.xml
 
 scheduling:
   security:
     jwt:
       secret: test-jwt-secret-key-for-scheduling-service-at-least-32-bytes
       expected-issuer: architect-hero-auth
+    notification-callback-secret: test-notification-service-key

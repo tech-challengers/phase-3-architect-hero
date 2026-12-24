@@ -9,7 +9,7 @@ import br.com.architecthero.commons.domain.exception.ForbiddenException;
 import br.com.architecthero.commons.security.AuthenticatedUser;
 import br.com.architecthero.commons.security.SecurityContextPort;
 import br.com.architecthero.scheduling.application.command.CancelAppointmentCommand;
-import br.com.architecthero.scheduling.application.port.out.TransactionRunnerPort;
+import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.scheduling.domain.model.Appointment;
 import br.com.architecthero.scheduling.domain.repository.AppointmentRepositoryPort;
 

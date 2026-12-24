@@ -14,13 +14,14 @@ import br.com.architecthero.commons.security.AuthenticatedUser;
 import br.com.architecthero.commons.security.SecurityContextPort;
 import br.com.architecthero.scheduling.application.command.CreateDoctorCommand;
 import br.com.architecthero.scheduling.application.mapper.SchedulingResultMapper;
-import br.com.architecthero.scheduling.application.port.out.TransactionRunnerPort;
+import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.scheduling.application.result.DoctorResult;
 import br.com.architecthero.scheduling.domain.model.CareUnit;
 import br.com.architecthero.scheduling.domain.model.Doctor;
 import br.com.architecthero.scheduling.domain.repository.CareUnitRepositoryPort;
 import br.com.architecthero.scheduling.domain.repository.DoctorRepositoryPort;
 
+import java.util.Optional;
 
 public class CreateDoctorUseCase implements UseCase<CreateDoctorCommand, DoctorResult> {
 
@@ -63,6 +64,14 @@ public class CreateDoctorUseCase implements UseCase<CreateDoctorCommand, DoctorR
             }
 
             Email email = new Email(command.email());
+            Optional.ofNullable(command.userId())
+                    .filter(doctorRepository::existsByUserId)
+                    .ifPresent(_ -> {
+                        throw new ConflictException(
+                                "DOCTOR_USER_ALREADY_EXISTS",
+                                "Já existe um médico vinculado a este usuário."
+                        );
+                    });
             if (doctorRepository.existsByCrmIgnoreCase(command.crm() == null ? "" : command.crm().trim())) {
                 throw new ConflictException("DOCTOR_CRM_ALREADY_EXISTS", "Já existe um médico cadastrado com este CRM.");
             }

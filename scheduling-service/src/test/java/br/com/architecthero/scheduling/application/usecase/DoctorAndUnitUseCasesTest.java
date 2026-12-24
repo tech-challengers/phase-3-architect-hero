@@ -19,7 +19,7 @@ import br.com.architecthero.scheduling.application.command.ListDoctorsQuery;
 import br.com.architecthero.scheduling.application.command.ListUnitsQuery;
 import br.com.architecthero.scheduling.application.command.UpdateDoctorCommand;
 import br.com.architecthero.scheduling.application.command.UpdateUnitCommand;
-import br.com.architecthero.scheduling.application.port.out.TransactionRunnerPort;
+import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.scheduling.application.result.DoctorResult;
 import br.com.architecthero.scheduling.application.result.UnitResult;
 import br.com.architecthero.scheduling.domain.model.CareUnit;
@@ -179,14 +179,24 @@ class DoctorAndUnitUseCasesTest {
 
         when(unitRepository.findById(unit.getId().value())).thenReturn(Optional.of(unit));
         when(doctorRepository.existsByCrmIgnoreCase("CRM-SP-123456")).thenReturn(false);
+        UUID doctorUserId = UUID.randomUUID();
+        when(doctorRepository.existsByUserId(doctorUserId)).thenReturn(false);
         when(doctorRepository.existsByEmailIgnoreCase("carlos.silva@hospital.com")).thenReturn(false);
         when(doctorRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         DoctorResult created = createDoctorUseCase.execute(new CreateDoctorCommand(
-                UUID.randomUUID(), "Dr. Carlos Silva", "carlos.silva@hospital.com",
+                doctorUserId, "Dr. Carlos Silva", "carlos.silva@hospital.com",
                 "11988887777", "CRM-SP-123456", Specialty.CARDIOLOGIA, unit.getId().value()
         ));
         assertThat(created.crm()).isEqualTo("CRM-SP-123456");
+
+        // Duplicate user identity with different CRM and email
+        when(doctorRepository.existsByUserId(doctorUserId)).thenReturn(true);
+        assertThatThrownBy(() -> createDoctorUseCase.execute(new CreateDoctorCommand(
+                doctorUserId, "Dr. Carlos Silva", "carlos.duplicado@hospital.com",
+                "11988887777", "CRM-SP-999998", Specialty.CARDIOLOGIA, unit.getId().value()
+        ))).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("vinculado a este usuário");
 
         // Duplicate CRM
         when(doctorRepository.existsByCrmIgnoreCase("CRM-SP-123456")).thenReturn(true);

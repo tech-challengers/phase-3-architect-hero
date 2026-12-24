@@ -1,0 +1,123 @@
+scalar LocalDateTime
+scalar Long
+
+type Query {
+    patientHistory(
+        patientId: ID!
+        page: Int! = 0
+        size: Int! = 20
+    ): AppointmentPage!
+
+    patientUpcomingAppointments(
+        patientId: ID!
+        page: Int! = 0
+        size: Int! = 20
+    ): AppointmentPage!
+
+    appointmentById(appointmentId: ID!): Appointment
+}
+
+type Appointment {
+    appointmentId: ID!
+    appointmentDateTime: LocalDateTime!
+    status: AppointmentStatus!
+    doctor: Doctor!
+    unit: Unit!
+    patient: Patient!
+    beneficiaryName: String!
+    exams: [ExamResult!]!
+}
+
+type Patient {
+    patientId: ID!
+    name: String
+    email: String!
+    phone: String!
+}
+
+type Doctor {
+    doctorId: ID!
+    name: String!
+    specialty: Specialty!
+}
+
+type Unit {
+    unitId: ID!
+    name: String!
+    contactEmail: String!
+    address: Address!
+}
+
+type Address {
+    street: String!
+    number: String!
+    complement: String
+    neighborhood: String!
+    city: String!
+    state: BrazilianState!
+    zipCode: String!
+}
+
+type ExamResult {
+    examName: String!
+    result: String!
+    performedAt: LocalDateTime!
+    notes: String
+}
+
+type AppointmentPage {
+    content: [Appointment!]!
+    page: Int!
+    size: Int!
+    totalElements: Long!
+    totalPages: Int!
+}
+
+enum AppointmentStatus {
+    AGENDADO
+    CONFIRMADO
+    CANCELADO
+    CONCLUIDO
+    NAO_COMPARECEU
+}
+
+enum Specialty {
+    OTORRINO
+    DERMATOLOGISTA
+    CLINICO_GERAL
+    CARDIOLOGIA
+    PEDIATRIA
+    ORTOPEDIA
+    GINECOLOGIA
+    OFTALMOLOGIA
+}
+
+enum BrazilianState {
+    AC
+    AL
+    AP
+    AM
+    BA
+    CE
+    DF
+    ES
+    GO
+    MA
+    MT
+    MS
+    MG
+    PA
+    PB
+    PR
+    PE
+    PI
+    RJ
+    RN
+    RS
+    RO
+    RR
+    SC
+    SP
+    SE
+    TO
+}

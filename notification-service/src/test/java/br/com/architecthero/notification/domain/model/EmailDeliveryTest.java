@@ -53,7 +53,8 @@ class EmailDeliveryTest {
         d.markRetryPending("erro", NOW);
         d.markFailed("limite atingido", NOW);
         assertThat(d.getStatus()).isEqualTo(EmailStatus.FALHOU);
-        assertThat(d.getAttempts()).isEqualTo(2);
+        assertThat(d.getAttempts()).isEqualTo(1);
+        assertThat(d.getLastError()).isEqualTo("limite atingido");
         assertThatThrownBy(() -> d.reserve(NOW, LEASE)).isInstanceOf(BusinessRuleException.class);
     }
 

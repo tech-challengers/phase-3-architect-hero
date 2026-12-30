@@ -53,6 +53,11 @@ notification:
   public-base-url: ${APP_PUBLIC_BASE_URL:}
   # Sem valor padrão: fora do perfil local, o serviço não sobe sem estes segredos.
   token-secret: ${NOTIFICATION_TOKEN_SECRET:}
+  retry:
+    max-attempts: ${NOTIFICATION_RETRY_MAX_ATTEMPTS:8}
+    initial-delay: ${NOTIFICATION_RETRY_INITIAL_DELAY:30s}
+    multiplier: ${NOTIFICATION_RETRY_MULTIPLIER:2.0}
+    max-delay: ${NOTIFICATION_RETRY_MAX_DELAY:5m}
   scheduling:
     base-url: ${SCHEDULING_BASE_URL:}
     callback-secret: ${NOTIFICATION_CALLBACK_SECRET:}

@@ -1,26 +1,22 @@
 package br.com.architecthero.notification.infrastructure.messaging;
 
-import br.com.architecthero.commons.domain.enums.AggregateType;
 import br.com.architecthero.commons.messaging.KafkaTopics;
 import br.com.architecthero.commons.messaging.event.AppointmentEventPayload;
 import br.com.architecthero.commons.messaging.event.EventEnvelope;
-import br.com.architecthero.notification.application.model.SendEmailResult;
-import br.com.architecthero.notification.application.usecase.ProcessAppointmentEventUseCase;
-import br.com.architecthero.notification.application.usecase.SendEmailUseCase;
+import br.com.architecthero.commons.domain.enums.AggregateType;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
-import java.util.List;
-import java.util.UUID;
 
 /**
- * Consome os eventos de agendamento. A leitura só é confirmada depois de os e-mails do evento terem sido
- * enviados; se algum falhar, a leitura volta a ser entregue e o evento já processado só retoma o envio.
+ * Consome os eventos de agendamento. Falha temporária vai para o tópico de retry; evento inválido vai direto
+ * ao DLQ, sem travar a fila. A leitura só é confirmada depois de a mensagem ter sido tratada ou republicada;
+ * se nem a republicação funcionar, não é confirmada e o Kafka entrega de novo.
  */
 @Component
 public class AppointmentEventConsumer {
@@ -29,47 +25,48 @@ public class AppointmentEventConsumer {
     private static final Duration REDELIVERY_DELAY = Duration.ofSeconds(5);
 
     private final EventEnvelopeReader reader;
-    private final ProcessAppointmentEventUseCase processEvent;
-    private final SendEmailUseCase sendEmail;
+    private final AppointmentEventHandler handler;
+    private final RetryPublisher publisher;
 
     public AppointmentEventConsumer(
-            EventEnvelopeReader reader,
-            ProcessAppointmentEventUseCase processEvent,
-            SendEmailUseCase sendEmail
+            EventEnvelopeReader reader, AppointmentEventHandler handler, RetryPublisher publisher
     ) {
         this.reader = reader;
-        this.processEvent = processEvent;
-        this.sendEmail = sendEmail;
+        this.handler = handler;
+        this.publisher = publisher;
     }
 
     @KafkaListener(
             topics = KafkaTopics.SCHEDULING_EVENTS,
             groupId = KafkaTopics.NOTIFICATION_CONSUMER_GROUP)
-    public void onMessage(String message, Acknowledgment acknowledgment) {
-        EventEnvelope<AppointmentEventPayload> envelope = reader.read(message);
-        if (envelope.aggregateType() != AggregateType.APPOINTMENT) {
-            acknowledgment.acknowledge();
-            return;
-        }
-
-        MDC.put("correlationId", String.valueOf(envelope.correlationId()));
+    public void onMessage(ConsumerRecord<String, String> record, Acknowledgment acknowledgment) {
         try {
-            List<UUID> emailIds = processEvent.execute(envelope);
-            boolean failed = false;
-            for (UUID emailId : emailIds) {
-                SendEmailResult result = sendEmail.execute(emailId);
-                if (result.isFailure()) {
-                    failed = true;
-                    log.warn("Falha ao enviar e-mail do evento {}: {}", envelope.eventId(), result.error());
-                }
-            }
-            if (failed) {
-                acknowledgment.nack(REDELIVERY_DELAY);
+            EventEnvelope<AppointmentEventPayload> envelope;
+            try {
+                envelope = reader.read(record.value());
+            } catch (InvalidEventException ex) {
+                log.warn("Mensagem ilegível enviada ao DLQ (partição {}, offset {})", record.partition(), record.offset());
+                publisher.publishDlq(record, record.topic(), 1, ex.getClass().getSimpleName(), null);
+                acknowledgment.acknowledge();
                 return;
             }
+            if (envelope.aggregateType() != AggregateType.APPOINTMENT) {
+                acknowledgment.acknowledge();
+                return;
+            }
+
+            HandlingResult result = handler.handle(envelope);
+            switch (result.status()) {
+                case OK -> { }
+                case PERMANENT_FAILURE -> publisher.publishDlq(record, record.topic(), 1, result.reason(),
+                        envelope.correlationId());
+                case TEMPORARY_FAILURE -> publisher.publishRetry(record, record.topic(), 1, result.reason(),
+                        envelope.correlationId());
+            }
             acknowledgment.acknowledge();
-        } finally {
-            MDC.remove("correlationId");
+        } catch (MessagePublishException ex) {
+            log.error("Não foi possível republicar a mensagem; a leitura será entregue de novo: {}", ex.getMessage());
+            acknowledgment.nack(REDELIVERY_DELAY);
         }
     }
 }

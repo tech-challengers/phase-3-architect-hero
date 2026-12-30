@@ -4,6 +4,7 @@ import br.com.architecthero.commons.application.ClockProvider;
 import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.notification.application.port.NotificationSenderPort;
 import br.com.architecthero.notification.application.port.ResponseTokenPort;
+import br.com.architecthero.notification.application.usecase.GiveUpEmailsUseCase;
 import br.com.architecthero.notification.application.usecase.ProcessAppointmentEventUseCase;
 import br.com.architecthero.notification.application.usecase.SendEmailUseCase;
 import br.com.architecthero.notification.domain.repository.EmailDeliveryRepositoryPort;
@@ -84,5 +85,12 @@ public class UseCaseConfig {
     ) {
         return new SendEmailUseCase(emails, notifications, sender, tokens, transactionRunner, clock,
                 properties.publicBaseUrl());
+    }
+
+    @Bean
+    public GiveUpEmailsUseCase giveUpEmailsUseCase(
+            EmailDeliveryRepositoryPort emails, TransactionRunnerPort transactionRunner, ClockProvider clock
+    ) {
+        return new GiveUpEmailsUseCase(emails, transactionRunner, clock);
     }
 }

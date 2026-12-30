@@ -17,7 +17,9 @@ import br.com.architecthero.notification.support.EventFixtures;
 import br.com.architecthero.notification.support.MailpitClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
@@ -30,6 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /** Do Kafka ao e-mail: CA01 e CA02 de ponta a ponta. */
+@SpringBootTest(properties = "spring.kafka.listener.auto-startup=true")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AppointmentEventFlowTest extends AbstractIntegrationTest {
 
     @Autowired KafkaTemplate<String, String> kafka;

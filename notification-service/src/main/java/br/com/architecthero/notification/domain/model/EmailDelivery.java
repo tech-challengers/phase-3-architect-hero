@@ -93,13 +93,19 @@ public class EmailDelivery extends Entity<UUID> {
         touch(now);
     }
 
-    /** Limite de tentativas atingido: o e-mail não será mais enviado. */
+    /**
+     * Desistência: o limite de tentativas foi atingido e o e-mail não será mais enviado. A tentativa que falhou
+     * por último já foi contada ao entrar em {@code AGUARDANDO_RETRY}; só se conta aqui se o envio estava em curso.
+     */
     public void markFailed(String error, Instant now) {
-        if (status != EmailStatus.ENVIANDO && status != EmailStatus.AGUARDANDO_RETRY) {
+        if (status != EmailStatus.PENDENTE && status != EmailStatus.AGUARDANDO_RETRY
+                && status != EmailStatus.ENVIANDO) {
             throw invalid("marcar como falho");
         }
+        if (status == EmailStatus.ENVIANDO) {
+            this.attempts++;
+        }
         this.status = EmailStatus.FALHOU;
-        this.attempts++;
         this.lastError = truncate(error);
         this.leaseUntil = null;
         touch(now);

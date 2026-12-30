@@ -118,6 +118,11 @@ public class EmailDelivery extends Entity<UUID> {
         touch(now);
     }
 
+    /** Aguardando envio ou nova tentativa. */
+    public boolean isWaiting() {
+        return status == EmailStatus.PENDENTE || status == EmailStatus.AGUARDANDO_RETRY;
+    }
+
     public boolean isDiscardable() {
         return status == EmailStatus.PENDENTE
                 || status == EmailStatus.AGUARDANDO_RETRY

@@ -1,0 +1,137 @@
+package br.com.architecthero.notification.support;
+
+import br.com.architecthero.commons.application.ClockProvider;
+import br.com.architecthero.commons.application.TransactionRunnerPort;
+import br.com.architecthero.notification.domain.enums.EmailType;
+import br.com.architecthero.notification.domain.model.EmailDelivery;
+import br.com.architecthero.notification.domain.model.Notification;
+import br.com.architecthero.notification.domain.repository.EmailDeliveryRepositoryPort;
+import br.com.architecthero.notification.domain.repository.NotificationRepositoryPort;
+import br.com.architecthero.notification.domain.repository.ProcessedEventRepositoryPort;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+/** Implementações em memória das portas, para testes unitários dos casos de uso. */
+public final class Fakes {
+
+    private Fakes() {
+    }
+
+    public static class MutableClock implements ClockProvider {
+        private Instant now;
+
+        public MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        public void set(Instant now) {
+            this.now = now;
+        }
+
+        @Override
+        public Instant now() {
+            return now;
+        }
+
+        @Override
+        public ZoneId zoneId() {
+            return ZoneId.of("America/Sao_Paulo");
+        }
+    }
+
+    public static class DirectTransactionRunner implements TransactionRunnerPort {
+        @Override
+        public <T> T executeInTransaction(Supplier<T> action) {
+            return action.get();
+        }
+    }
+
+    public static class InMemoryNotifications implements NotificationRepositoryPort {
+        public final Map<UUID, Notification> store = new LinkedHashMap<>();
+
+        @Override
+        public Notification save(Notification notification) {
+            store.put(notification.getId(), notification);
+            return notification;
+        }
+
+        @Override
+        public Optional<Notification> findById(UUID id) {
+            return Optional.ofNullable(store.get(id));
+        }
+
+        @Override
+        public Optional<Notification> findByAppointmentId(UUID appointmentId) {
+            return store.values().stream().filter(n -> n.getAppointmentId().equals(appointmentId)).findFirst();
+        }
+    }
+
+    public static class InMemoryEmails implements EmailDeliveryRepositoryPort {
+        public final Map<UUID, EmailDelivery> store = new LinkedHashMap<>();
+
+        @Override
+        public EmailDelivery save(EmailDelivery delivery) {
+            store.put(delivery.getId(), delivery);
+            return delivery;
+        }
+
+        @Override
+        public Optional<EmailDelivery> findById(UUID id) {
+            return Optional.ofNullable(store.get(id));
+        }
+
+        @Override
+        public Optional<EmailDelivery> findByNotificationIdAndType(UUID notificationId, EmailType type) {
+            return store.values().stream()
+                    .filter(e -> e.getNotificationId().equals(notificationId) && e.getType() == type).findFirst();
+        }
+
+        @Override
+        public List<EmailDelivery> findByNotificationId(UUID notificationId) {
+            return store.values().stream().filter(e -> e.getNotificationId().equals(notificationId)).toList();
+        }
+
+        @Override
+        public List<EmailDelivery> findBySourceEventId(UUID sourceEventId) {
+            return store.values().stream().filter(e -> sourceEventId.equals(e.getSourceEventId())).toList();
+        }
+
+        @Override
+        public boolean tryReserve(UUID id, Instant now, Duration lease) {
+            EmailDelivery delivery = store.get(id);
+            if (delivery == null || delivery.getDueAt().isAfter(now)) {
+                return false;
+            }
+            try {
+                delivery.reserve(now, lease);
+                return true;
+            } catch (RuntimeException ex) {
+                return false;
+            }
+        }
+
+        public List<EmailDelivery> all() {
+            return new ArrayList<>(store.values());
+        }
+    }
+
+    public static class InMemoryProcessedEvents implements ProcessedEventRepositoryPort {
+        private final Set<UUID> ids = new HashSet<>();
+
+        @Override
+        public boolean register(UUID eventId, UUID appointmentId, Instant processedAt) {
+            return ids.add(eventId);
+        }
+    }
+}

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Confirme sua consulta</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #222;">
+<p>Olá, <span th:text="${patientName}">Paciente</span>!</p>
+<p>Sua consulta foi agendada. Confira os dados:</p>
+<ul>
+    <li th:if="${beneficiaryName}">Consulta para: <strong th:text="${beneficiaryName}">Beneficiário</strong></li>
+    <li>Data: <strong th:text="${date}">01/01/2026</strong></li>
+    <li>Horário: <strong th:text="${time}">10:00</strong></li>
+    <li th:if="${doctorName}">Médico(a): <strong th:text="${doctorName}">Médico</strong></li>
+    <li th:if="${unitName}">Unidade: <strong th:text="${unitName}">Unidade</strong></li>
+    <li th:if="${unitAddress}">Endereço: <span th:text="${unitAddress}">Endereço</span></li>
+</ul>
+<p>Para confirmar ou abortar a consulta, acesse o link abaixo:</p>
+<p><a th:href="${responseLink}" th:text="${responseLink}">link</a></p>
+</body>
+</html>

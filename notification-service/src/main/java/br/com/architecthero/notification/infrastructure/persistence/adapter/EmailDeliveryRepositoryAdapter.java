@@ -6,7 +6,10 @@ import br.com.architecthero.notification.domain.repository.EmailDeliveryReposito
 import br.com.architecthero.notification.infrastructure.persistence.mapper.PersistenceMapper;
 import br.com.architecthero.notification.infrastructure.persistence.repository.EmailDeliverySpringDataRepository;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,5 +41,16 @@ public class EmailDeliveryRepositoryAdapter implements EmailDeliveryRepositoryPo
     @Override
     public List<EmailDelivery> findByNotificationId(UUID notificationId) {
         return jpaRepository.findByNotificationId(notificationId).stream().map(PersistenceMapper::toDomain).toList();
+    }
+
+    @Override
+    public List<EmailDelivery> findBySourceEventId(UUID sourceEventId) {
+        return jpaRepository.findBySourceEventId(sourceEventId).stream().map(PersistenceMapper::toDomain).toList();
+    }
+
+    @Override
+    @Transactional
+    public boolean tryReserve(UUID id, Instant now, Duration lease) {
+        return jpaRepository.reserve(id, now, now.plus(lease)) == 1;
     }
 }

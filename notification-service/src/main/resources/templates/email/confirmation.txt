@@ -1,0 +1,15 @@
+Olá, [(${patientName})]!
+
+Sua consulta foi agendada. Confira os dados:
+[# th:if="${beneficiaryName}"]Consulta para: [(${beneficiaryName})]
+[/]Data: [(${date})]
+Horário: [(${time})]
+[# th:if="${doctorName}"]Médico(a): [(${doctorName})]
+[/][# th:if="${unitName}"]Unidade: [(${unitName})]
+[/][# th:if="${unitAddress}"]Endereço: [(${unitAddress})]
+[/][# th:if="${responseLink}"]
+Para confirmar ou abortar a consulta, acesse o link abaixo:
+[(${responseLink})]
+[/][# th:if="${responseLink == null and unitContactEmail != null}"]
+Dúvidas? Fale com a unidade: [(${unitContactEmail})]
+[/]

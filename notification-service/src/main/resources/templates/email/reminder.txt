@@ -1,0 +1,15 @@
+Olá, [(${patientName})]!
+
+Lembramos que sua consulta é em breve. Confira os dados:
+[# th:if="${beneficiaryName}"]Consulta para: [(${beneficiaryName})]
+[/]Data: [(${date})]
+Horário: [(${time})]
+[# th:if="${doctorName}"]Médico(a): [(${doctorName})]
+[/][# th:if="${unitName}"]Unidade: [(${unitName})]
+[/][# th:if="${unitAddress}"]Endereço: [(${unitAddress})]
+[/][# th:if="${responseLink}"]
+Você ainda não respondeu. Para confirmar ou abortar a consulta, acesse o link abaixo:
+[(${responseLink})]
+[/][# th:if="${responseLink == null and unitContactEmail != null}"]
+Sua consulta está confirmada. Se precisar cancelar, fale com a unidade: [(${unitContactEmail})]
+[/]

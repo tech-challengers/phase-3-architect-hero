@@ -1,0 +1,14 @@
+Olá, [(${patientName})].
+
+Informamos que a consulta abaixo foi cancelada:
+[# th:if="${beneficiaryName}"]Consulta para: [(${beneficiaryName})]
+[/]Data: [(${date})]
+Horário: [(${time})]
+[# th:if="${doctorName}"]Médico(a): [(${doctorName})]
+[/][# th:if="${unitName}"]Unidade: [(${unitName})]
+[/][# th:if="${unitAddress}"]Endereço: [(${unitAddress})]
+[/]
+Esta data não vale mais. Se houver uma nova consulta marcada, você receberá outro e-mail com os dados dela.
+[# th:if="${unitContactEmail != null}"]
+Dúvidas? Fale com a unidade: [(${unitContactEmail})]
+[/]

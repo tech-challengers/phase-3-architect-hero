@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+
+    <!-- Um e-mail de cada tipo por notificação, com a situação do envio. -->
+    <changeSet id="002-create-email-delivery" author="fabricio.pedroso">
+        <createTable tableName="email_delivery">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="notification_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="due_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attempts" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_error" type="varchar(500)"/>
+            <column name="sent_at" type="timestamptz"/>
+            <column name="lease_until" type="timestamptz"/>
+            <column name="source_event_id" type="uuid"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="email_delivery" baseColumnNames="notification_id"
+                                 referencedTableName="notification" referencedColumnNames="id"
+                                 constraintName="fk_email_delivery_notification"/>
+        <addUniqueConstraint tableName="email_delivery" columnNames="notification_id, type"
+                             constraintName="uk_email_delivery_notification_type"/>
+        <sql>
+            ALTER TABLE email_delivery ADD CONSTRAINT ck_email_delivery_type
+                CHECK (type IN ('CONFIRMACAO', 'LEMBRETE', 'CANCELAMENTO'));
+            ALTER TABLE email_delivery ADD CONSTRAINT ck_email_delivery_status
+                CHECK (status IN ('PENDENTE', 'ENVIANDO', 'ENVIADO', 'AGUARDANDO_RETRY', 'FALHOU', 'DESCARTADO'));
+            ALTER TABLE email_delivery ADD CONSTRAINT ck_email_delivery_attempts CHECK (attempts >= 0);
+        </sql>
+
+        <!-- Busca do job de lembretes e retomada de reservas vencidas. -->
+        <createIndex tableName="email_delivery" indexName="idx_email_delivery_due">
+            <column name="type"/>
+            <column name="status"/>
+            <column name="due_at"/>
+        </createIndex>
+        <createIndex tableName="email_delivery" indexName="idx_email_delivery_lease">
+            <column name="status"/>
+            <column name="lease_until"/>
+        </createIndex>
+        <createIndex tableName="email_delivery" indexName="idx_email_delivery_source_event">
+            <column name="source_event_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

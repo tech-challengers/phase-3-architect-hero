@@ -1,0 +1,18 @@
+# Perfil de desenvolvimento local. Não usar em produção.
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/architect_hero_notification}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+  mail:
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+
+notification:
+  public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8084}
+  token-secret: ${NOTIFICATION_TOKEN_SECRET:local-notification-token-secret-change-me}
+  scheduling:
+    base-url: ${SCHEDULING_BASE_URL:http://localhost:8082}
+    callback-secret: ${NOTIFICATION_CALLBACK_SECRET:local-notification-callback-secret}
+    # No perfil local o Scheduling é simulado. Para chamar o real: NOTIFICATION_SCHEDULING_MODE=REAL
+    mode: ${NOTIFICATION_SCHEDULING_MODE:SIMULATED}

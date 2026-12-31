@@ -89,22 +89,55 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  notification-postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: architect_hero_notification
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - notification-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d architect_hero_notification"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
   notification-service:
     build:
       context: .
       dockerfile: notification-service/Dockerfile
     environment:
       SERVER_PORT: 8084
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/architect_hero_scheduling
+      SPRING_DATASOURCE_URL: jdbc:postgresql://notification-postgres:5432/architect_hero_notification
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      NOTIFICATION_MAIL_FROM: ${NOTIFICATION_MAIL_FROM:-no-reply@architecthero.local}
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-http://localhost:8084}
+      NOTIFICATION_TOKEN_SECRET: ${NOTIFICATION_TOKEN_SECRET:-local-notification-token-secret-change-me}
+      SCHEDULING_BASE_URL: http://scheduling-service:8082
+      NOTIFICATION_CALLBACK_SECRET: ${NOTIFICATION_CALLBACK_SECRET:-local-notification-callback-secret}
     ports:
       - "8084:8084"
     depends_on:
-      postgres:
+      notification-postgres:
         condition: service_healthy
       kafka:
+        condition: service_started
+      mailpit:
         condition: service_started
     restart: unless-stopped
 
@@ -130,3 +163,4 @@ services:
 volumes:
   postgres-data:
   kafka-data:
+  notification-postgres-data:

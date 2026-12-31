@@ -2,13 +2,48 @@ openapi: 3.0.3
 info:
   title: Architect Hero - Notification Service API
   version: 1.0.0
-  description: API-First contract for appointment confirmation links (CONFIRMADA / ABORTADA).
+  description: |
+    API-First contract for appointment confirmation links (CONFIRMADA / ABORTADA).
+    O link do e-mail abre uma página HTML (GET) que apenas mostra os dados; a resposta do paciente só é
+    registrada pelos POST de confirmação e abortamento.
 
 tags:
   - name: Notifications
     description: Confirmação ou abortamento de consulta via link de e-mail
 
 paths:
+  /api/v1/notifications/{notificationId}:
+    get:
+      tags:
+        - Notifications
+      operationId: getNotificationPage
+      summary: Página de resposta do paciente (link do e-mail)
+      description: |
+        Mostra os dados da consulta e os botões Confirmar e Abortar. Não altera nada, porque filtros de
+        e-mail costumam abrir links automaticamente.
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+        - $ref: '#/components/parameters/Token'
+      responses:
+        '200':
+          description: Página com os dados e, se ainda for possível responder, os botões
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Link inválido (token incorreto ou notificação inexistente)
+          content:
+            text/html:
+              schema:
+                type: string
+        '409':
+          description: Link recusado (consulta cancelada, encerrada ou já iniciada)
+          content:
+            text/html:
+              schema:
+                type: string
+
   /api/v1/notifications/{notificationId}/confirm:
     post:
       tags:
@@ -16,26 +51,27 @@ paths:
       operationId: confirmAppointment
       summary: Confirma a presença do paciente na consulta (CONFIRMADA)
       parameters:
-        - name: notificationId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: token
-          in: query
-          required: true
-          schema:
-            type: string
+        - $ref: '#/components/parameters/NotificationId'
+        - $ref: '#/components/parameters/Token'
       responses:
         '200':
-          description: Consulta confirmada
+          description: Consulta confirmada, ou já estava confirmada
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotificationConfirmationResponse'
         '404':
-          description: Notificação não encontrada
+          description: Link inválido (token incorreto ou notificação inexistente)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Resposta recusada (consulta já abortada, cancelada, encerrada ou iniciada)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/v1/notifications/{notificationId}/abort:
     post:
@@ -44,28 +80,44 @@ paths:
       operationId: abortAppointment
       summary: Aborta/cancela a consulta via link de notificação (ABORTADA)
       parameters:
-        - name: notificationId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: token
-          in: query
-          required: true
-          schema:
-            type: string
+        - $ref: '#/components/parameters/NotificationId'
+        - $ref: '#/components/parameters/Token'
       responses:
         '200':
-          description: Consulta abortada
+          description: Consulta abortada, ou já estava abortada pelo paciente
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotificationConfirmationResponse'
         '404':
-          description: Notificação não encontrada
+          description: Link inválido (token incorreto ou notificação inexistente)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Resposta recusada (consulta já confirmada, cancelada, encerrada ou iniciada)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
 components:
+  parameters:
+    NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Token:
+      name: token
+      in: query
+      required: true
+      schema:
+        type: string
+
   schemas:
     ConfirmationStatusDto:
       type: string
@@ -86,3 +138,17 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Código estável do motivo da recusa
+        message:
+          type: string
+          description: Mensagem clara para o paciente
+        unitContactEmail:
+          type: string
+          description: Contato da unidade, quando existe, para o paciente falar com ela

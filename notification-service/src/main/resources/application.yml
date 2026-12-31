@@ -1,0 +1,85 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: notification-service
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/architect_hero_notification}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification-service-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      ack-mode: manual
+
+  mail:
+    host: ${SPRING_MAIL_HOST:}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+notification:
+  mail-from: ${NOTIFICATION_MAIL_FROM:no-reply@architecthero.com.br}
+  public-base-url: ${APP_PUBLIC_BASE_URL:}
+  # Sem valor padrão: fora do perfil local, o serviço não sobe sem estes segredos.
+  token-secret: ${NOTIFICATION_TOKEN_SECRET:}
+  jobs:
+    enabled: ${NOTIFICATION_JOBS_ENABLED:true}
+  reminders:
+    poll-interval: ${NOTIFICATION_REMINDERS_POLL_INTERVAL:PT1M}
+    initial-delay: ${NOTIFICATION_REMINDERS_INITIAL_DELAY:PT10S}
+  retry:
+    max-attempts: ${NOTIFICATION_RETRY_MAX_ATTEMPTS:8}
+    initial-delay: ${NOTIFICATION_RETRY_INITIAL_DELAY:30s}
+    multiplier: ${NOTIFICATION_RETRY_MULTIPLIER:2.0}
+    max-delay: ${NOTIFICATION_RETRY_MAX_DELAY:5m}
+  scheduling:
+    base-url: ${SCHEDULING_BASE_URL:}
+    callback-secret: ${NOTIFICATION_CALLBACK_SECRET:}
+    mode: ${NOTIFICATION_SCHEDULING_MODE:REAL}
+    poll-interval: ${NOTIFICATION_SCHEDULING_POLL_INTERVAL:PT10S}
+    initial-delay: ${NOTIFICATION_SCHEDULING_INITIAL_DELAY:PT5S}
+
+logging:
+  pattern:
+    # O correlationId do evento aparece em todas as linhas escritas enquanto ele é tratado.
+    correlation: "[%X{correlationId:-}]"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized

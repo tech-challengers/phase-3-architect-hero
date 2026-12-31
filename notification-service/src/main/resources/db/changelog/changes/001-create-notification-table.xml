@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+
+    <!-- Uma linha por consulta. O id (UUID v7) é o notificationId usado no link de resposta. -->
+    <changeSet id="001-create-notification" author="fabricio.pedroso">
+        <createTable tableName="notification">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="appointment_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="starts_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="appointment_status" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="patient_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="patient_email" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="beneficiary_name" type="varchar(255)"/>
+            <column name="doctor_name" type="varchar(255)"/>
+            <column name="unit_name" type="varchar(255)"/>
+            <column name="unit_address" type="varchar(500)"/>
+            <column name="unit_contact_email" type="varchar(255)"/>
+            <column name="confirmation_status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="aborted_by" type="varchar(20)"/>
+            <column name="responded_at" type="timestamptz"/>
+            <column name="last_event_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="correlation_id" type="varchar(100)"/>
+            <column name="version" type="bigint" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="notification" columnNames="appointment_id"
+                             constraintName="uk_notification_appointment"/>
+        <sql>
+            ALTER TABLE notification ADD CONSTRAINT ck_notification_confirmation_status
+                CHECK (confirmation_status IN ('PENDENTE', 'CONFIRMADA', 'ABORTADA'));
+            ALTER TABLE notification ADD CONSTRAINT ck_notification_aborted_by
+                CHECK (aborted_by IN ('PACIENTE', 'SCHEDULING'));
+            ALTER TABLE notification ADD CONSTRAINT ck_notification_aborted_by_consistency
+                CHECK ((confirmation_status = 'ABORTADA') = (aborted_by IS NOT NULL));
+        </sql>
+    </changeSet>
+</databaseChangeLog>

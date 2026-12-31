@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Sua consulta</title>
+    <style>
+        body { font-family: Arial, sans-serif; color: #222; background: #f4f6f8; margin: 0; padding: 16px; }
+        main { max-width: 520px; margin: 24px auto; background: #fff; border-radius: 8px; padding: 24px;
+               box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+        h1 { font-size: 1.3rem; margin-top: 0; }
+        dl { margin: 16px 0; }
+        dt { font-weight: bold; margin-top: 8px; }
+        dd { margin: 2px 0 0 0; }
+        .actions { display: flex; gap: 12px; margin-top: 20px; }
+        button { flex: 1; padding: 12px; font-size: 1rem; border: 0; border-radius: 6px; cursor: pointer; color: #fff; }
+        button.confirm { background: #1b7f3b; }
+        button.abort { background: #b3261e; }
+        button:disabled { opacity: .5; cursor: default; }
+        .message { padding: 12px; border-radius: 6px; margin-top: 16px; }
+        .message.info { background: #e8f1fb; }
+        .message.success { background: #e6f4ea; }
+        .message.error { background: #fdeceb; }
+    </style>
+</head>
+<body>
+<main id="page" th:attr="data-notification-id=${view.notificationId()},data-token=${token}">
+    <h1>Olá, <span th:text="${view.patientName()}">Paciente</span></h1>
+
+    <dl>
+        <dt th:if="${view.beneficiaryName()}">Consulta para</dt>
+        <dd th:if="${view.beneficiaryName()}" th:text="${view.beneficiaryName()}">Beneficiário</dd>
+        <dt>Data</dt>
+        <dd th:text="${date}">01/01/2026</dd>
+        <dt>Horário</dt>
+        <dd th:text="${time}">10:00</dd>
+        <dt th:if="${view.doctorName()}">Médico(a)</dt>
+        <dd th:if="${view.doctorName()}" th:text="${view.doctorName()}">Médico</dd>
+        <dt th:if="${view.unitName()}">Unidade</dt>
+        <dd th:if="${view.unitName()}" th:text="${view.unitName()}">Unidade</dd>
+        <dt th:if="${view.unitAddress()}">Endereço</dt>
+        <dd th:if="${view.unitAddress()}" th:text="${view.unitAddress()}">Endereço</dd>
+    </dl>
+
+    <div th:if="${state == 'AWAITING_RESPONSE'}" id="actions">
+        <p>Você vai à consulta?</p>
+        <div class="actions">
+            <button type="button" class="confirm" data-action="confirm">Confirmar</button>
+            <button type="button" class="abort" data-action="abort">Abortar</button>
+        </div>
+    </div>
+
+    <div th:if="${state == 'CONFIRMED'}" class="message success">
+        Sua consulta está confirmada. Para cancelar, fale com a unidade<span th:if="${view.unitContactEmail()}">:
+        <strong th:text="${view.unitContactEmail()}">unidade@exemplo.com</strong></span>.
+    </div>
+    <div th:if="${state == 'ABORTED'}" class="message info">
+        Você abortou esta consulta.
+    </div>
+    <div th:if="${state == 'REFUSED'}" class="message error">
+        <span th:text="${view.refusalMessage()}">Link recusado.</span>
+        <span th:if="${view.unitContactEmail()}">Em caso de dúvida, fale com a unidade:
+            <strong th:text="${view.unitContactEmail()}">unidade@exemplo.com</strong></span>
+    </div>
+
+    <div id="result" class="message" hidden role="status"></div>
+</main>
+
+<script>
+    (function () {
+        var page = document.getElementById('page');
+        var result = document.getElementById('result');
+        var buttons = document.querySelectorAll('button[data-action]');
+        var messages = {
+            CONFIRMADA: 'Consulta confirmada. Obrigado!',
+            ABORTADA: 'Consulta abortada.'
+        };
+
+        function show(kind, text, contact) {
+            result.className = 'message ' + kind;
+            result.textContent = text;
+            if (contact) {
+                result.appendChild(document.createTextNode(' Fale com a unidade: '));
+                var strong = document.createElement('strong');
+                strong.textContent = contact;
+                result.appendChild(strong);
+            }
+            result.hidden = false;
+        }
+
+        buttons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                buttons.forEach(function (b) { b.disabled = true; });
+                var url = '/api/v1/notifications/' + encodeURIComponent(page.dataset.notificationId)
+                    + '/' + button.dataset.action + '?token=' + encodeURIComponent(page.dataset.token);
+                fetch(url, { method: 'POST', headers: { 'Accept': 'application/json' } })
+                    .then(function (response) {
+                        return response.json().then(function (body) { return { ok: response.ok, body: body }; });
+                    })
+                    .then(function (r) {
+                        if (r.ok) {
+                            document.getElementById('actions').hidden = true;
+                            show('success', messages[r.body.confirmationStatus] || 'Resposta registrada.');
+                        } else {
+                            document.getElementById('actions').hidden = true;
+                            show('error', r.body.message || 'Não foi possível registrar a resposta.',
+                                r.body.unitContactEmail);
+                        }
+                    })
+                    .catch(function () {
+                        buttons.forEach(function (b) { b.disabled = false; });
+                        show('error', 'Não foi possível registrar a resposta. Tente novamente.');
+                    });
+            });
+        });
+    })();
+</script>
+</body>
+</html>

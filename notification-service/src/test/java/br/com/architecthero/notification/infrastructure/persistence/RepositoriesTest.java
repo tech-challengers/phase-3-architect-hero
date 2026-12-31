@@ -15,14 +15,19 @@ import br.com.architecthero.notification.domain.repository.EmailDeliveryReposito
 import br.com.architecthero.notification.domain.repository.NotificationRepositoryPort;
 import br.com.architecthero.notification.domain.repository.ProcessedEventRepositoryPort;
 import br.com.architecthero.notification.domain.repository.SchedulingResponseRepositoryPort;
+import br.com.architecthero.commons.domain.model.UuidGenerator;
 import br.com.architecthero.notification.support.AbstractIntegrationTest;
+import br.com.architecthero.notification.support.UuidAssertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,9 +44,10 @@ class RepositoriesTest extends AbstractIntegrationTest {
     @Autowired SchedulingResponseRepositoryPort responses;
     @Autowired ProcessedEventRepositoryPort processedEvents;
     @Autowired TransactionRunnerPort transactionRunner;
+    @Autowired JdbcTemplate jdbc;
 
     private Notification savedNotification() {
-        return notifications.save(Notification.create(UUID.randomUUID(), UUID.randomUUID(),
+        return notifications.save(Notification.create(UuidGenerator.generate(), UUID.randomUUID(),
                 NOW.plus(Duration.ofDays(3)), AppointmentStatus.AGENDADO, DETAILS, NOW, "corr-1", NOW));
     }
 
@@ -132,5 +138,19 @@ class RepositoriesTest extends AbstractIntegrationTest {
             throw new IllegalStateException("falha");
         })).isInstanceOf(IllegalStateException.class);
         assertThat(processedEvents.register(eventId, UUID.randomUUID(), NOW)).isTrue();
+    }
+
+    @Test
+    void primaryKeysCreatedInSequenceKeepTheirOrderInPostgres() {
+        List<UUID> created = new ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            created.add(savedNotification().getId());
+        }
+        UuidAssertions.assertAllVersion7(created);
+
+        List<UUID> storedOrder = jdbc.queryForList(
+                "SELECT id FROM notification WHERE id = ANY (?) ORDER BY id", UUID.class,
+                (Object) created.toArray(new UUID[0]));
+        assertThat(storedOrder).containsExactlyElementsOf(created);
     }
 }

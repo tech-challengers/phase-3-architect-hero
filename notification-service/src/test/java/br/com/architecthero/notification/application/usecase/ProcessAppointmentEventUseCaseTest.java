@@ -11,6 +11,7 @@ import br.com.architecthero.notification.domain.enums.EmailType;
 import br.com.architecthero.notification.domain.model.EmailDelivery;
 import br.com.architecthero.notification.domain.model.Notification;
 import br.com.architecthero.notification.support.EventFixtures;
+import br.com.architecthero.notification.support.UuidAssertions;
 import br.com.architecthero.notification.support.Fakes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -206,5 +208,20 @@ class ProcessAppointmentEventUseCaseTest {
                     .hasMessageNotContaining("sem-arroba");
         }
         assertThat(notifications.store).isEmpty();
+    }
+
+    @Test
+    void generatedIdsAreMonotonicUuidV7() {
+        List<UUID> generated = new ArrayList<>();
+        for (int i = 0; i < 200; i++) {
+            UUID appointmentId = UUID.randomUUID();
+            useCase.execute(createdIn(Duration.ofDays(3), appointmentId));
+            Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+            generated.add(n.getId());
+            generated.add(email(n, EmailType.CONFIRMACAO).getId());
+            generated.add(email(n, EmailType.LEMBRETE).getId());
+        }
+        UuidAssertions.assertAllVersion7(generated);
+        UuidAssertions.assertStrictlyIncreasing(generated);
     }
 }

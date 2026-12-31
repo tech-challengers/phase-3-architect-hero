@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+
+    <!-- Idempotência: o event_id vem do envelope do evento, gerado pelo produtor. -->
+    <changeSet id="004-create-processed-event" author="fabricio.pedroso">
+        <createTable tableName="processed_event">
+            <column name="event_id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="appointment_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="processed_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="processed_event" indexName="idx_processed_event_appointment">
+            <column name="appointment_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

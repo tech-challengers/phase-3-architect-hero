@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+
+    <!-- Resposta do paciente a comunicar ao Scheduling, repetida até ser aceita, recusada ou expirar. -->
+    <changeSet id="003-create-scheduling-response" author="fabricio.pedroso">
+        <createTable tableName="scheduling_response">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="notification_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="response" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attempts" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="next_attempt_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_until" type="timestamptz"/>
+            <column name="last_error" type="varchar(500)"/>
+            <column name="delivered_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="scheduling_response" baseColumnNames="notification_id"
+                                 referencedTableName="notification" referencedColumnNames="id"
+                                 constraintName="fk_scheduling_response_notification"/>
+        <addUniqueConstraint tableName="scheduling_response" columnNames="notification_id"
+                             constraintName="uk_scheduling_response_notification"/>
+        <sql>
+            ALTER TABLE scheduling_response ADD CONSTRAINT ck_scheduling_response_response
+                CHECK (response IN ('CONFIRMADO', 'CANCELADO'));
+            ALTER TABLE scheduling_response ADD CONSTRAINT ck_scheduling_response_status
+                CHECK (status IN ('PENDENTE', 'ENTREGUE', 'RECUSADA', 'EXPIRADA'));
+            ALTER TABLE scheduling_response ADD CONSTRAINT ck_scheduling_response_attempts CHECK (attempts >= 0);
+        </sql>
+
+        <createIndex tableName="scheduling_response" indexName="idx_scheduling_response_pending">
+            <column name="status"/>
+            <column name="next_attempt_at"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

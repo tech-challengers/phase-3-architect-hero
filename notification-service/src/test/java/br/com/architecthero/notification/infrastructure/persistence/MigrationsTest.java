@@ -1,6 +1,6 @@
 package br.com.architecthero.notification.infrastructure.persistence;
 
-import org.flywaydb.core.Flyway;
+import liquibase.integration.spring.SpringLiquibase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
@@ -26,12 +26,14 @@ class MigrationsTest {
     private JdbcTemplate jdbc;
 
     @BeforeEach
-    void migrateEmptyDatabase() {
+    void migrateEmptyDatabase() throws Exception {
         DriverManagerDataSource ds = new DriverManagerDataSource(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
-        Flyway flyway = Flyway.configure().dataSource(ds).cleanDisabled(false).load();
-        flyway.clean();
-        flyway.migrate();
+        SpringLiquibase liquibase = new SpringLiquibase();
+        liquibase.setDataSource(ds);
+        liquibase.setChangeLog("classpath:db/changelog/db.changelog-master.xml");
+        liquibase.setDropFirst(true);
+        liquibase.afterPropertiesSet();
         jdbc = new JdbcTemplate(ds);
     }
 
@@ -103,15 +105,15 @@ class MigrationsTest {
 
     private void insertEmail(UUID notificationId, String type) {
         jdbc.update("""
-                INSERT INTO email_delivery (id, notification_id, type, status, due_at)
-                VALUES (?, ?, ?, 'PENDENTE', now())
+                INSERT INTO email_delivery (id, notification_id, type, status, due_at, created_at, updated_at)
+                VALUES (?, ?, ?, 'PENDENTE', now(), now(), now())
                 """, UUID.randomUUID(), notificationId, type);
     }
 
     private void insertResponse(UUID notificationId) {
         jdbc.update("""
-                INSERT INTO scheduling_response (id, notification_id, response, status, next_attempt_at)
-                VALUES (?, ?, 'CONFIRMADO', 'PENDENTE', now())
+                INSERT INTO scheduling_response (id, notification_id, response, status, next_attempt_at, created_at, updated_at)
+                VALUES (?, ?, 'CONFIRMADO', 'PENDENTE', now(), now(), now())
                 """, UUID.randomUUID(), notificationId);
     }
 }

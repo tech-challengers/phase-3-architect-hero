@@ -1,0 +1,47 @@
+server:
+  port: ${AUTH_SERVICE_PORT:8081}
+
+spring:
+  application:
+    name: auth-service
+
+  datasource:
+    url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5432/architect_hero}
+    username: ${AUTH_DB_USERNAME:postgres}
+    password: ${AUTH_DB_PASSWORD:postgres}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none   # o schema é controlado pelo Flyway
+
+  flyway:
+    enabled: true
+    # Banco compartilhado com o scheduling-service: cada serviço usa sua própria tabela de histórico
+    table: flyway_schema_history_auth
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+
+auth:
+  jwt:
+    # Em ambiente real, sempre sobrescrever via variável de ambiente (mínimo 32 caracteres)
+    secret: ${AUTH_JWT_SECRET:architect-hero-dev-secret-change-me-please-32+}
+    expiration: ${AUTH_JWT_EXPIRATION:1h}
+    issuer: architect-hero-auth
+  bootstrap:
+    enabled: ${AUTH_BOOTSTRAP_ENABLED:true}
+    name: ${AUTH_BOOTSTRAP_NAME:Medico Administrador}
+    email: ${AUTH_BOOTSTRAP_EMAIL:admin.medico@architecthero.com}
+    password: ${AUTH_BOOTSTRAP_PASSWORD:Admin@123}
+    phone: ${AUTH_BOOTSTRAP_PHONE:11999999999}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

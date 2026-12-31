@@ -9,6 +9,39 @@ tags:
     description: Confirmação ou abortamento de consulta via link de e-mail
 
 paths:
+  /api/v1/notifications/{notificationId}/confirmation-page:
+    get:
+      tags:
+        - Notifications
+      operationId: getConfirmationPage
+      summary: Renderiza a página HTML aberta pelo link do e-mail
+      description: >
+        Como não há frontend, o serviço devolve uma página HTML simples com os dados da consulta
+        e dois botões ("Confirmar" e "Cancelar"). Cada botão envia um POST (formulário) para
+        `/api/v1/notifications/{notificationId}/confirm` ou `/api/v1/notifications/{notificationId}/abort`,
+        repassando o mesmo `token` recebido nesta requisição.
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Página HTML com as ações de confirmar ou abortar a consulta
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Notificação não encontrada
+
   /api/v1/notifications/{notificationId}/confirm:
     post:
       tags:

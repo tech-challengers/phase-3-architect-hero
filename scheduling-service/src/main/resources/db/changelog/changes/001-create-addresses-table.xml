@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd"
+                   logicalFilePath="db/changelog/changes/001-create-addresses-table.yaml">
+    <changeSet id="001-create-addresses-table" author="caio.paiva">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="addresses"/>
+            </not>
+        </preConditions>
+        <createTable tableName="addresses">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="street" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="number" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="complement" type="VARCHAR(120)"/>
+            <column name="neighborhood" type="VARCHAR(120)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="city" type="VARCHAR(120)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state" type="VARCHAR(2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="zip_code" type="VARCHAR(8)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+</databaseChangeLog>

@@ -28,6 +28,9 @@ bin/
 
 # Maven
 target/
+/scheduling-service/data/*.mv.db
+/scheduling-service/data/*.trace.db
+/scheduling-service/data/*.lock.db
 pom.xml.tag
 pom.xml.releaseBackup
 pom.xml.versionsBackup

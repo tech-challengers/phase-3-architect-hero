@@ -3,6 +3,7 @@ package br.com.architecthero.commons.outbox;
 import br.com.architecthero.commons.domain.enums.AggregateType;
 import br.com.architecthero.commons.domain.enums.EventOperation;
 import br.com.architecthero.commons.domain.exception.ValidationException;
+import br.com.architecthero.commons.domain.model.UuidGenerator;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -60,7 +61,7 @@ public record OutboxEventData(
             Instant now
     ) {
         return new OutboxEventData(
-                UUID.randomUUID(),
+                UuidGenerator.generate(),
                 aggregateType,
                 aggregateId,
                 eventType,

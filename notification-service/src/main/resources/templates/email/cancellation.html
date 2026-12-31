@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Consulta cancelada</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #222;">
+<p>Olá, <span th:text="${patientName}">Paciente</span>.</p>
+<p>Informamos que a consulta abaixo foi <strong>cancelada</strong>:</p>
+<ul>
+    <li th:if="${beneficiaryName}">Consulta para: <strong th:text="${beneficiaryName}">Beneficiário</strong></li>
+    <li>Data: <strong th:text="${date}">01/01/2026</strong></li>
+    <li>Horário: <strong th:text="${time}">10:00</strong></li>
+    <li th:if="${doctorName}">Médico(a): <strong th:text="${doctorName}">Médico</strong></li>
+    <li th:if="${unitName}">Unidade: <strong th:text="${unitName}">Unidade</strong></li>
+    <li th:if="${unitAddress}">Endereço: <span th:text="${unitAddress}">Endereço</span></li>
+</ul>
+<p>Esta data não vale mais. Se houver uma nova consulta marcada, você receberá outro e-mail com os dados dela.</p>
+<p th:if="${unitContactEmail != null}">Dúvidas? Fale com a unidade: <strong th:text="${unitContactEmail}">unidade@exemplo.com</strong></p>
+</body>
+</html>

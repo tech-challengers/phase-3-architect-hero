@@ -32,20 +32,11 @@ public class SmtpNotificationSender implements NotificationSenderPort {
 
     @Override
     public void send(NotificationMessage message) {
-        String template;
-        String subject;
-        switch (message.type()) {
-            case CONFIRMACAO -> {
-                template = "confirmation";
-                subject = "Confirme sua consulta";
-            }
-            case LEMBRETE -> {
-                template = "reminder";
-                subject = "Lembrete da sua consulta";
-            }
-            default -> throw new UnsupportedOperationException(
-                    "Tipo de e-mail ainda não suportado: " + message.type());
-        }
+        Content content = switch (message.type()) {
+            case CONFIRMACAO -> new Content("confirmation", "Confirme sua consulta");
+            case LEMBRETE -> new Content("reminder", "Lembrete da sua consulta");
+            case CANCELAMENTO -> new Content("cancellation", "Consulta cancelada");
+        };
         Context context = new Context(PT_BR);
         context.setVariable("patientName", message.patientName());
         boolean forSomeoneElse = message.beneficiaryName() != null && !message.beneficiaryName().isBlank()
@@ -59,18 +50,21 @@ public class SmtpNotificationSender implements NotificationSenderPort {
         context.setVariable("responseLink", message.responseLink());
         context.setVariable("unitContactEmail", message.unitContactEmail());
 
-        String html = templateEngine.process(template + ".html", context);
-        String text = templateEngine.process(template + ".txt", context);
+        String html = templateEngine.process(content.template() + ".html", context);
+        String text = templateEngine.process(content.template() + ".txt", context);
         try {
             MimeMessage mime = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mime, true, StandardCharsets.UTF_8.name());
             helper.setFrom(from);
             helper.setTo(message.recipient());
-            helper.setSubject(subject);
+            helper.setSubject(content.subject());
             helper.setText(text, html);
             mailSender.send(mime);
         } catch (MessagingException ex) {
             throw new IllegalStateException("Falha ao montar o e-mail.", ex);
         }
+    }
+
+    private record Content(String template, String subject) {
     }
 }

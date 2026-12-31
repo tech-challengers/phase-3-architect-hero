@@ -149,4 +149,39 @@ class SendEmailUseCaseTest {
         assertThat(useCase.execute(reminder.getId()).outcome()).isEqualTo(SendEmailResult.Outcome.SKIPPED);
         assertThat(reminder.getStatus()).isEqualTo(EmailStatus.PENDENTE);
     }
+
+    private EmailDelivery pendingCancellation() {
+        return emails.save(EmailDelivery.create(UUID.randomUUID(), notification.getId(), EmailType.CANCELAMENTO, NOW,
+                UUID.randomUUID(), NOW));
+    }
+
+    @Test
+    void cancellationEmailIsSentWhenTheSchedulingCancelledAndTheAppointmentHasNotStarted() {
+        notification.cancelByScheduling(NOW.plusSeconds(1), "corr", NOW);
+        EmailDelivery delivery = pendingCancellation();
+
+        assertThat(useCase.execute(delivery.getId()).outcome()).isEqualTo(SendEmailResult.Outcome.SENT);
+        NotificationMessage message = sent.get(0);
+        assertThat(message.type()).isEqualTo(EmailType.CANCELAMENTO);
+        assertThat(message.appointmentDateTime().toInstant()).isEqualTo(STARTS_AT);
+        assertThat(message.doctorName()).isEqualTo("Dra. Ana");
+        assertThat(message.responseLink()).isNull();
+    }
+
+    @Test
+    void cancellationEmailIsDiscardedWhenThePatientAbortedOrTheAppointmentStarted() {
+        notification.abort(NOW);
+        notification.cancelByScheduling(NOW.plusSeconds(1), "corr", NOW);
+        EmailDelivery abortedByPatient = pendingCancellation();
+        assertThat(useCase.execute(abortedByPatient.getId()).outcome()).isEqualTo(SendEmailResult.Outcome.DISCARDED);
+
+        Notification other = notifications.save(Notification.create(UUID.randomUUID(), UUID.randomUUID(), STARTS_AT,
+                AppointmentStatus.AGENDADO, notification.getDetails(), NOW, "c", NOW));
+        other.cancelByScheduling(NOW.plusSeconds(1), "c", NOW);
+        EmailDelivery late = emails.save(EmailDelivery.create(UUID.randomUUID(), other.getId(), EmailType.CANCELAMENTO,
+                NOW, UUID.randomUUID(), NOW));
+        clock.set(STARTS_AT);
+        assertThat(useCase.execute(late.getId()).outcome()).isEqualTo(SendEmailResult.Outcome.DISCARDED);
+        assertThat(sent).isEmpty();
+    }
 }

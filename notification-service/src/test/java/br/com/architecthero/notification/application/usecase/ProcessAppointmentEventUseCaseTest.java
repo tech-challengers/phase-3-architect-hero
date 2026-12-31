@@ -224,4 +224,237 @@ class ProcessAppointmentEventUseCaseTest {
         UuidAssertions.assertAllVersion7(generated);
         UuidAssertions.assertStrictlyIncreasing(generated);
     }
+
+    // ---- Cancelamento e encerramento ----
+
+    private EventEnvelope<AppointmentEventPayload> cancelledByUpdate(UUID appointmentId, Instant occurredAt) {
+        return EventFixtures.envelope(EventTypes.APPOINTMENT_UPDATED, occurredAt,
+                EventFixtures.payload(appointmentId, inZone(NOW.plus(Duration.ofDays(3))),
+                        AppointmentStatus.CANCELADO, "maria@example.test"));
+    }
+
+    /** O Scheduling pode emitir a exclusão com o último status da consulta, sem {@code CANCELADO}. */
+    private EventEnvelope<AppointmentEventPayload> deleted(UUID appointmentId, Instant occurredAt) {
+        return EventFixtures.envelope(EventTypes.APPOINTMENT_DELETED, occurredAt,
+                EventFixtures.payload(appointmentId, inZone(NOW.plus(Duration.ofDays(3))),
+                        AppointmentStatus.AGENDADO, "maria@example.test"));
+    }
+
+    private UUID createWithConfirmationSent() {
+        UUID appointmentId = UUID.randomUUID();
+        useCase.execute(createdIn(Duration.ofDays(3), appointmentId));
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        EmailDelivery confirmation = email(n, EmailType.CONFIRMACAO);
+        confirmation.reserve(NOW, Duration.ofMinutes(2));
+        confirmation.markSent(NOW);
+        return appointmentId;
+    }
+
+    @Test
+    void ca10_cancellationByUpdateDiscardsTheReminderAndAbortsTheNotification() {
+        UUID appointmentId = UUID.randomUUID();
+        useCase.execute(createdIn(Duration.ofDays(3), appointmentId));
+
+        useCase.execute(cancelledByUpdate(appointmentId, NOW.plusSeconds(60)));
+
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        assertThat(n.getConfirmationStatus()).isEqualTo(ConfirmationStatus.ABORTADA);
+        assertThat(n.getAbortedBy()).isEqualTo(br.com.architecthero.notification.domain.enums.AbortedBy.SCHEDULING);
+        assertThat(email(n, EmailType.LEMBRETE).getStatus()).isEqualTo(EmailStatus.DESCARTADO);
+        assertThat(email(n, EmailType.CONFIRMACAO).getStatus()).isEqualTo(EmailStatus.DESCARTADO);
+    }
+
+    @Test
+    void ca10_cancellationByDeletionIsDetectedEvenWithoutCancelledStatus() {
+        UUID appointmentId = UUID.randomUUID();
+        useCase.execute(createdIn(Duration.ofDays(3), appointmentId));
+
+        useCase.execute(deleted(appointmentId, NOW.plusSeconds(60)));
+
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        assertThat(n.getConfirmationStatus()).isEqualTo(ConfirmationStatus.ABORTADA);
+        assertThat(email(n, EmailType.LEMBRETE).getStatus()).isEqualTo(EmailStatus.DESCARTADO);
+    }
+
+    @Test
+    void cancellationWithNothingSentBeforeCreatesNoCancellationEmail() {
+        UUID appointmentId = UUID.randomUUID();
+        useCase.execute(createdIn(Duration.ofDays(3), appointmentId));
+
+        List<UUID> toSend = useCase.execute(cancelledByUpdate(appointmentId, NOW.plusSeconds(60)));
+
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        assertThat(email(n, EmailType.CANCELAMENTO)).isNull();
+        assertThat(toSend).isEmpty();
+    }
+
+    @Test
+    void ca08_cancellationAfterAnEmailWasSentCreatesTheCancellationEmailToSend() {
+        UUID appointmentId = createWithConfirmationSent();
+
+        List<UUID> toSend = useCase.execute(cancelledByUpdate(appointmentId, NOW.plusSeconds(60)));
+
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        EmailDelivery cancellation = email(n, EmailType.CANCELAMENTO);
+        assertThat(cancellation.getStatus()).isEqualTo(EmailStatus.PENDENTE);
+        assertThat(cancellation.getDueAt()).isEqualTo(NOW);
+        assertThat(toSend).containsExactly(cancellation.getId());
+        assertThat(email(n, EmailType.CONFIRMACAO).getStatus()).isEqualTo(EmailStatus.ENVIADO);
+        assertThat(email(n, EmailType.LEMBRETE).getStatus()).isEqualTo(EmailStatus.DESCARTADO);
+    }
+
+    @Test
+    void ca19_cancellationAfterThePatientAbortedSendsNoEmail() {
+        UUID appointmentId = createWithConfirmationSent();
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        n.abort(NOW);
+
+        List<UUID> toSend = useCase.execute(cancelledByUpdate(appointmentId, NOW.plusSeconds(60)));
+
+        assertThat(email(n, EmailType.CANCELAMENTO)).isNull();
+        assertThat(toSend).isEmpty();
+        assertThat(n.getAbortedBy()).isEqualTo(br.com.architecthero.notification.domain.enums.AbortedBy.PACIENTE);
+    }
+
+    @Test
+    void ca21_confirmationStillWaitingForRetryIsDiscardedAndNoCancellationEmailIsSent() {
+        UUID appointmentId = UUID.randomUUID();
+        useCase.execute(createdIn(Duration.ofDays(3), appointmentId));
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        EmailDelivery confirmation = email(n, EmailType.CONFIRMACAO);
+        confirmation.reserve(NOW, Duration.ofMinutes(2));
+        confirmation.markRetryPending("MailSendException", NOW);
+
+        List<UUID> toSend = useCase.execute(cancelledByUpdate(appointmentId, NOW.plusSeconds(60)));
+
+        assertThat(confirmation.getStatus()).isEqualTo(EmailStatus.DESCARTADO);
+        assertThat(email(n, EmailType.CANCELAMENTO)).isNull();
+        assertThat(toSend).isEmpty();
+    }
+
+    @Test
+    void anEmailBeingSentCountsAsSent() {
+        UUID appointmentId = UUID.randomUUID();
+        useCase.execute(createdIn(Duration.ofDays(3), appointmentId));
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        email(n, EmailType.CONFIRMACAO).reserve(NOW, Duration.ofMinutes(2));
+
+        useCase.execute(cancelledByUpdate(appointmentId, NOW.plusSeconds(60)));
+
+        assertThat(email(n, EmailType.CANCELAMENTO)).isNotNull();
+        assertThat(email(n, EmailType.CONFIRMACAO).getStatus()).isEqualTo(EmailStatus.ENVIANDO);
+    }
+
+    @Test
+    void cancellationAfterTheAppointmentStartedSendsNoEmail() {
+        UUID appointmentId = createWithConfirmationSent();
+        clock.set(NOW.plus(Duration.ofDays(3)));
+
+        List<UUID> toSend = useCase.execute(cancelledByUpdate(appointmentId, NOW.plus(Duration.ofDays(3))));
+
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        assertThat(email(n, EmailType.CANCELAMENTO)).isNull();
+        assertThat(toSend).isEmpty();
+        assertThat(n.getConfirmationStatus()).isEqualTo(ConfirmationStatus.ABORTADA);
+    }
+
+    @Test
+    void bothCancellationFormatsForTheSameAppointmentSendASingleEmail() {
+        UUID appointmentId = createWithConfirmationSent();
+
+        List<UUID> first = useCase.execute(cancelledByUpdate(appointmentId, NOW.plusSeconds(60)));
+        List<UUID> second = useCase.execute(deleted(appointmentId, NOW.plusSeconds(61)));
+
+        assertThat(first).hasSize(1);
+        assertThat(second).isEmpty();
+        assertThat(emails.all().stream().filter(e -> e.getType() == EmailType.CANCELAMENTO)).hasSize(1);
+    }
+
+    @Test
+    void ca15_olderEventAfterTheCancellationChangesNothing() {
+        UUID appointmentId = createWithConfirmationSent();
+        useCase.execute(cancelledByUpdate(appointmentId, NOW.plusSeconds(60)));
+        int emailsBefore = emails.all().size();
+
+        List<UUID> toSend = useCase.execute(EventFixtures.envelope(EventTypes.APPOINTMENT_UPDATED, NOW.plusSeconds(30),
+                EventFixtures.payload(appointmentId, inZone(NOW.plus(Duration.ofDays(3))),
+                        AppointmentStatus.CONFIRMADO, "maria@example.test")));
+
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        assertThat(n.getConfirmationStatus()).isEqualTo(ConfirmationStatus.ABORTADA);
+        assertThat(n.getAppointmentStatus()).isEqualTo(AppointmentStatus.CANCELADO);
+        assertThat(toSend).isEmpty();
+        assertThat(emails.all()).hasSize(emailsBefore);
+    }
+
+    @Test
+    void ca15_cancellationBeforeCreationBornsAbortedAndTheLateCreationSendsNothing() {
+        UUID appointmentId = UUID.randomUUID();
+
+        useCase.execute(cancelledByUpdate(appointmentId, NOW.plusSeconds(60)));
+        Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+        assertThat(n.getConfirmationStatus()).isEqualTo(ConfirmationStatus.ABORTADA);
+        assertThat(emails.all()).isEmpty();
+
+        List<UUID> toSend = useCase.execute(createdIn(Duration.ofDays(3), appointmentId));
+
+        assertThat(toSend).isEmpty();
+        assertThat(emails.all()).isEmpty();
+        assertThat(notifications.store).hasSize(1);
+        assertThat(n.getConfirmationStatus()).isEqualTo(ConfirmationStatus.ABORTADA);
+    }
+
+    @Test
+    void creationWithTheSameTimestampAsTheCancellationDoesNotReviveTheAppointment() {
+        UUID appointmentId = UUID.randomUUID();
+        useCase.execute(cancelledByUpdate(appointmentId, NOW));
+
+        List<UUID> toSend = useCase.execute(createdIn(Duration.ofDays(3), appointmentId));
+
+        assertThat(toSend).isEmpty();
+        assertThat(emails.all()).isEmpty();
+        assertThat(notifications.findByAppointmentId(appointmentId).orElseThrow().getAppointmentStatus())
+                .isEqualTo(AppointmentStatus.CANCELADO);
+    }
+
+    @Test
+    void rf10_completedAppointmentDiscardsUnsentEmailsAndRefusesTheLink() {
+        for (AppointmentStatus closed : new AppointmentStatus[]{AppointmentStatus.CONCLUIDO, AppointmentStatus.NAO_COMPARECEU}) {
+            UUID appointmentId = createWithConfirmationSent();
+
+            List<UUID> toSend = useCase.execute(EventFixtures.envelope(EventTypes.APPOINTMENT_UPDATED,
+                    NOW.plusSeconds(60), EventFixtures.payload(appointmentId, inZone(NOW.plus(Duration.ofDays(3))),
+                            closed, "maria@example.test")));
+
+            Notification n = notifications.findByAppointmentId(appointmentId).orElseThrow();
+            assertThat(toSend).isEmpty();
+            assertThat(n.getAppointmentStatus()).isEqualTo(closed);
+            assertThat(n.isClosed()).isTrue();
+            assertThat(email(n, EmailType.LEMBRETE).getStatus()).isEqualTo(EmailStatus.DESCARTADO);
+            assertThat(email(n, EmailType.CONFIRMACAO).getStatus()).isEqualTo(EmailStatus.ENVIADO);
+            assertThat(email(n, EmailType.CANCELAMENTO)).isNull();
+        }
+    }
+
+    @Test
+    void rf08_rescheduleWorksInBothOrdersAndTheTwoAppointmentsAreIndependent() {
+        for (boolean cancelFirst : new boolean[]{true, false}) {
+            UUID original = createWithConfirmationSent();
+            UUID rescheduled = UUID.randomUUID();
+            EventEnvelope<AppointmentEventPayload> cancel = cancelledByUpdate(original, NOW.plusSeconds(60));
+            EventEnvelope<AppointmentEventPayload> create = EventFixtures.created(NOW.plusSeconds(60), rescheduled,
+                    inZone(NOW.plus(Duration.ofDays(5))));
+
+            List<UUID> first = useCase.execute(cancelFirst ? cancel : create);
+            List<UUID> second = useCase.execute(cancelFirst ? create : cancel);
+
+            Notification originalN = notifications.findByAppointmentId(original).orElseThrow();
+            Notification newN = notifications.findByAppointmentId(rescheduled).orElseThrow();
+            assertThat(originalN.getConfirmationStatus()).isEqualTo(ConfirmationStatus.ABORTADA);
+            assertThat(newN.getConfirmationStatus()).isEqualTo(ConfirmationStatus.PENDENTE);
+            assertThat(email(originalN, EmailType.CANCELAMENTO)).isNotNull();
+            assertThat(email(newN, EmailType.CONFIRMACAO).getStatus()).isEqualTo(EmailStatus.PENDENTE);
+            assertThat(first.size() + second.size()).isEqualTo(2);
+        }
+    }
 }

@@ -127,4 +127,23 @@ class SmtpNotificationSenderTest extends AbstractIntegrationTest {
             assertThat(body).contains("unidade@example.test").doesNotContain("token=");
         }
     }
+
+    @Test
+    void cancellationEmailShowsTheCancelledAppointmentWithoutAnyLink() {
+        String recipient = "cancelamento-" + UUID.randomUUID() + "@example.test";
+        JsonNode mail = sendAndFetch(message(EmailType.CANCELAMENTO, recipient, "Maria Paciente", "Maria Paciente", null));
+
+        assertThat(mail.path("Subject").asString()).isEqualTo("Consulta cancelada");
+        for (String body : new String[]{mail.path("HTML").asString(), mail.path("Text").asString()}) {
+            assertThat(body).contains("cancelada", "20/03/2026", "10:30", "Dra. Ana Souza", "Unidade Centro",
+                    "unidade@example.test").doesNotContain("token=").doesNotContain("http://");
+        }
+    }
+
+    @Test
+    void cancellationEmailEscapesHtmlInNames() {
+        String recipient = "cancelamento-html-" + UUID.randomUUID() + "@example.test";
+        JsonNode mail = sendAndFetch(message(EmailType.CANCELAMENTO, recipient, "<img src=x>", "Maria", null));
+        assertThat(mail.path("HTML").asString()).doesNotContain("<img src=x>").contains("&lt;img src=x&gt;");
+    }
 }

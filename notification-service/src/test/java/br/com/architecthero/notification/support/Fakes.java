@@ -190,5 +190,23 @@ public final class Fakes {
         public Optional<SchedulingResponse> findByNotificationId(UUID notificationId) {
             return store.values().stream().filter(r -> r.getNotificationId().equals(notificationId)).findFirst();
         }
+
+        @Override
+        public List<UUID> reserveDue(Instant now, Duration lease, int limit) {
+            List<UUID> reserved = new ArrayList<>();
+            for (SchedulingResponse response : store.values()) {
+                if (reserved.size() >= limit) {
+                    break;
+                }
+                boolean due = response.getStatus() == br.com.architecthero.notification.domain.enums.ResponseDeliveryStatus.PENDENTE
+                        && !response.getNextAttemptAt().isAfter(now)
+                        && (response.getLeaseUntil() == null || !response.getLeaseUntil().isAfter(now));
+                if (due) {
+                    response.reserve(now, lease);
+                    reserved.add(response.getId());
+                }
+            }
+            return reserved;
+        }
     }
 }

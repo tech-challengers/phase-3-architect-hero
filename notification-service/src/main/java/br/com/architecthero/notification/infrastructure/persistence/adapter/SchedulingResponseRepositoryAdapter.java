@@ -5,7 +5,11 @@ import br.com.architecthero.notification.domain.repository.SchedulingResponseRep
 import br.com.architecthero.notification.infrastructure.persistence.mapper.PersistenceMapper;
 import br.com.architecthero.notification.infrastructure.persistence.repository.SchedulingResponseSpringDataRepository;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,5 +35,11 @@ public class SchedulingResponseRepositoryAdapter implements SchedulingResponseRe
     @Override
     public Optional<SchedulingResponse> findByNotificationId(UUID notificationId) {
         return jpaRepository.findByNotificationId(notificationId).map(PersistenceMapper::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public List<UUID> reserveDue(Instant now, Duration lease, int limit) {
+        return jpaRepository.reserveDue(now, now.plus(lease), limit);
     }
 }

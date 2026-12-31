@@ -14,3 +14,5 @@ notification:
   scheduling:
     base-url: ${SCHEDULING_BASE_URL:http://localhost:8082}
     callback-secret: ${NOTIFICATION_CALLBACK_SECRET:local-notification-callback-secret}
+    # No perfil local o Scheduling é simulado. Para chamar o real: NOTIFICATION_SCHEDULING_MODE=REAL
+    mode: ${NOTIFICATION_SCHEDULING_MODE:SIMULATED}

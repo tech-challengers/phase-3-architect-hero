@@ -24,10 +24,16 @@ public record NotificationProperties(
         @Valid @NotNull Retry retry
 ) {
 
+    /**
+     * @param mode {@code REAL} chama o Scheduling; {@code SIMULATED} aceita tudo e só serve a testes e ao perfil
+     *             {@code local}
+     */
     public record Scheduling(
             @NotBlank String baseUrl,
-            @NotBlank String callbackSecret
+            @NotBlank String callbackSecret,
+            @NotNull Mode mode
     ) {
+        public enum Mode { REAL, SIMULATED }
     }
 
     /** Política de retry dos e-mails: tentativas totais, primeira espera, multiplicador e espera máxima. */

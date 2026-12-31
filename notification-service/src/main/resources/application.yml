@@ -66,6 +66,9 @@ notification:
   scheduling:
     base-url: ${SCHEDULING_BASE_URL:}
     callback-secret: ${NOTIFICATION_CALLBACK_SECRET:}
+    mode: ${NOTIFICATION_SCHEDULING_MODE:REAL}
+    poll-interval: ${NOTIFICATION_SCHEDULING_POLL_INTERVAL:PT10S}
+    initial-delay: ${NOTIFICATION_SCHEDULING_INITIAL_DELAY:PT5S}
 
 management:
   endpoints:

@@ -2,8 +2,11 @@ package br.com.architecthero.notification.infrastructure.config;
 
 import br.com.architecthero.commons.application.ClockProvider;
 import br.com.architecthero.commons.application.TransactionRunnerPort;
+import br.com.architecthero.commons.messaging.RetryPolicy;
 import br.com.architecthero.notification.application.port.NotificationSenderPort;
+import br.com.architecthero.notification.application.port.SchedulingGatewayPort;
 import br.com.architecthero.notification.application.port.ResponseTokenPort;
+import br.com.architecthero.notification.application.usecase.DeliverResponsesUseCase;
 import br.com.architecthero.notification.application.usecase.DispatchRemindersUseCase;
 import br.com.architecthero.notification.application.usecase.GiveUpEmailUseCase;
 import br.com.architecthero.notification.application.usecase.GiveUpEmailsUseCase;
@@ -15,6 +18,8 @@ import br.com.architecthero.notification.domain.repository.EmailDeliveryReposito
 import br.com.architecthero.notification.domain.repository.NotificationRepositoryPort;
 import br.com.architecthero.notification.domain.repository.ProcessedEventRepositoryPort;
 import br.com.architecthero.notification.domain.repository.SchedulingResponseRepositoryPort;
+import br.com.architecthero.notification.infrastructure.client.RestSchedulingGateway;
+import br.com.architecthero.notification.infrastructure.client.SimulatedSchedulingGateway;
 import br.com.architecthero.notification.infrastructure.mail.SmtpNotificationSender;
 import br.com.architecthero.notification.infrastructure.security.HmacResponseTokenAdapter;
 import org.springframework.context.annotation.Bean;
@@ -134,5 +139,27 @@ public class UseCaseConfig {
             ClockProvider clock
     ) {
         return new DispatchRemindersUseCase(emails, sendEmail, transactionRunner, clock);
+    }
+
+    /** Cliente real, ou o simulado quando {@code notification.scheduling.mode=SIMULATED} (perfil {@code local}). */
+    @Bean
+    public SchedulingGatewayPort schedulingGatewayPort(NotificationProperties properties) {
+        NotificationProperties.Scheduling scheduling = properties.scheduling();
+        if (scheduling.mode() == NotificationProperties.Scheduling.Mode.SIMULATED) {
+            return new SimulatedSchedulingGateway();
+        }
+        return new RestSchedulingGateway(scheduling.baseUrl(), scheduling.callbackSecret());
+    }
+
+    @Bean
+    public DeliverResponsesUseCase deliverResponsesUseCase(
+            SchedulingResponseRepositoryPort responses,
+            NotificationRepositoryPort notifications,
+            SchedulingGatewayPort gateway,
+            TransactionRunnerPort transactionRunner,
+            ClockProvider clock,
+            RetryPolicy retryPolicy
+    ) {
+        return new DeliverResponsesUseCase(responses, notifications, gateway, transactionRunner, clock, retryPolicy);
     }
 }

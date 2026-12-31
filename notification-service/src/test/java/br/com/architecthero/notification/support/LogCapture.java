@@ -3,6 +3,7 @@ package br.com.architecthero.notification.support;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.read.ListAppender;
 import org.slf4j.LoggerFactory;
 
@@ -32,6 +33,18 @@ public final class LogCapture implements AutoCloseable {
         StringBuilder text = new StringBuilder();
         for (ILoggingEvent event : events()) {
             text.append(event.getFormattedMessage()).append('\n');
+        }
+        return text.toString();
+    }
+
+    /** O texto das linhas mais as exceções (mensagem e pilha), onde dados pessoais também poderiam vazar. */
+    public String fullText() {
+        StringBuilder text = new StringBuilder();
+        for (ILoggingEvent event : events()) {
+            text.append(event.getFormattedMessage()).append('\n');
+            if (event.getThrowableProxy() != null) {
+                text.append(ThrowableProxyUtil.asString(event.getThrowableProxy())).append('\n');
+            }
         }
         return text.toString();
     }

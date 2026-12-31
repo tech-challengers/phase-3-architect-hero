@@ -46,6 +46,7 @@ public class AppointmentEventHandler {
                 log.warn("Falha ao enviar e-mail do evento {}: {}", envelope.eventId(), error);
                 return HandlingResult.temporary(error);
             }
+            log.info("Evento {} tratado: {} e-mail(s) a enviar", envelope.eventId(), emailIds.size());
             return HandlingResult.ok();
         } catch (ValidationException ex) {
             log.warn("Evento {} inválido: {}", envelope.eventId(), ex.getCode());

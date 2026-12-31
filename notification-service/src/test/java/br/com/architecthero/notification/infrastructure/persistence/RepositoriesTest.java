@@ -4,6 +4,7 @@ import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.commons.domain.enums.AppointmentStatus;
 import br.com.architecthero.commons.domain.enums.ConfirmationStatus;
 import br.com.architecthero.notification.domain.enums.AbortedBy;
+import br.com.architecthero.notification.domain.exception.OptimisticConflictException;
 import br.com.architecthero.notification.domain.enums.EmailStatus;
 import br.com.architecthero.notification.domain.enums.EmailType;
 import br.com.architecthero.notification.domain.enums.ResponseDeliveryStatus;
@@ -21,7 +22,6 @@ import br.com.architecthero.notification.support.UuidAssertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -86,7 +86,7 @@ class RepositoriesTest extends AbstractIntegrationTest {
         notifications.save(first);
 
         second.abort(NOW);
-        assertThatThrownBy(() -> notifications.save(second)).isInstanceOf(OptimisticLockingFailureException.class);
+        assertThatThrownBy(() -> notifications.save(second)).isInstanceOf(OptimisticConflictException.class);
         assertThat(notifications.findById(saved.getId()).orElseThrow().getConfirmationStatus())
                 .isEqualTo(ConfirmationStatus.CONFIRMADA);
     }

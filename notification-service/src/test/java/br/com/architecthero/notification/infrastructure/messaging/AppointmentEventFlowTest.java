@@ -14,10 +14,14 @@ import br.com.architecthero.notification.domain.repository.EmailDeliveryReposito
 import br.com.architecthero.notification.domain.repository.NotificationRepositoryPort;
 import br.com.architecthero.notification.support.AbstractIntegrationTest;
 import br.com.architecthero.notification.support.EventFixtures;
+import br.com.architecthero.notification.support.KafkaListenersReady;
 import br.com.architecthero.notification.support.MailpitClient;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import tools.jackson.databind.json.JsonMapper;
@@ -37,11 +41,18 @@ import static org.awaitility.Awaitility.await;
 class AppointmentEventFlowTest extends AbstractIntegrationTest {
 
     @Autowired KafkaTemplate<String, String> kafka;
+    @Autowired KafkaListenerEndpointRegistry registry;
+    @Autowired KafkaAdmin kafkaAdmin;
     @Autowired JsonMapper json;
     @Autowired NotificationRepositoryPort notifications;
     @Autowired EmailDeliveryRepositoryPort emails;
 
     private final MailpitClient mailpit = new MailpitClient(mailpitApi());
+
+    @BeforeEach
+    void waitForTheListeners() {
+        KafkaListenersReady.awaitAssigned(registry, kafkaAdmin);
+    }
 
     private EventEnvelope<AppointmentEventPayload> eventFor(UUID appointmentId, String email, Duration fromNow) {
         LocalDateTime dateTime = LocalDateTime.ofInstant(Instant.now().plus(fromNow), ZoneId.of("America/Sao_Paulo"));

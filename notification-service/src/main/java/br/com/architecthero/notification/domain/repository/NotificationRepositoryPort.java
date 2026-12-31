@@ -7,7 +7,10 @@ import java.util.UUID;
 
 public interface NotificationRepositoryPort {
 
-    /** Falha com conflito de versão se outra gravação alterou a notificação depois da leitura. */
+    /**
+     * @throws br.com.architecthero.notification.domain.exception.OptimisticConflictException se outra gravação
+     *         alterou a notificação depois da leitura
+     */
     Notification save(Notification notification);
 
     Optional<Notification> findById(UUID id);

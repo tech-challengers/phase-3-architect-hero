@@ -16,6 +16,7 @@ import br.com.architecthero.notification.domain.repository.EmailDeliveryReposito
 import br.com.architecthero.notification.domain.repository.NotificationRepositoryPort;
 import br.com.architecthero.notification.support.AbstractIntegrationTest;
 import br.com.architecthero.notification.support.EventFixtures;
+import br.com.architecthero.notification.support.KafkaListenersReady;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -30,6 +31,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import tools.jackson.databind.json.JsonMapper;
@@ -89,6 +92,8 @@ class RetryFlowTest extends AbstractIntegrationTest {
 
     @Autowired ControllableSender sender;
     @Autowired KafkaTemplate<String, String> kafka;
+    @Autowired KafkaListenerEndpointRegistry registry;
+    @Autowired KafkaAdmin kafkaAdmin;
     @Autowired JsonMapper json;
     @Autowired NotificationRepositoryPort notifications;
     @Autowired EmailDeliveryRepositoryPort emails;
@@ -98,6 +103,7 @@ class RetryFlowTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void startDlqConsumer() {
+        KafkaListenersReady.awaitAssigned(registry, kafkaAdmin);
         sender.failuresLeft.set(0);
         dlqConsumer = new KafkaConsumer<>(Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers(),

@@ -6,10 +6,13 @@ import br.com.architecthero.notification.application.port.NotificationSenderPort
 import br.com.architecthero.notification.application.port.ResponseTokenPort;
 import br.com.architecthero.notification.application.usecase.GiveUpEmailsUseCase;
 import br.com.architecthero.notification.application.usecase.ProcessAppointmentEventUseCase;
+import br.com.architecthero.notification.application.usecase.RespondNotificationUseCase;
 import br.com.architecthero.notification.application.usecase.SendEmailUseCase;
+import br.com.architecthero.notification.application.usecase.ViewNotificationUseCase;
 import br.com.architecthero.notification.domain.repository.EmailDeliveryRepositoryPort;
 import br.com.architecthero.notification.domain.repository.NotificationRepositoryPort;
 import br.com.architecthero.notification.domain.repository.ProcessedEventRepositoryPort;
+import br.com.architecthero.notification.domain.repository.SchedulingResponseRepositoryPort;
 import br.com.architecthero.notification.infrastructure.mail.SmtpNotificationSender;
 import br.com.architecthero.notification.infrastructure.security.HmacResponseTokenAdapter;
 import org.springframework.context.annotation.Bean;
@@ -92,5 +95,23 @@ public class UseCaseConfig {
             EmailDeliveryRepositoryPort emails, TransactionRunnerPort transactionRunner, ClockProvider clock
     ) {
         return new GiveUpEmailsUseCase(emails, transactionRunner, clock);
+    }
+
+    @Bean
+    public ViewNotificationUseCase viewNotificationUseCase(
+            NotificationRepositoryPort notifications, ResponseTokenPort tokens, ClockProvider clock
+    ) {
+        return new ViewNotificationUseCase(notifications, tokens, clock);
+    }
+
+    @Bean
+    public RespondNotificationUseCase respondNotificationUseCase(
+            NotificationRepositoryPort notifications,
+            SchedulingResponseRepositoryPort schedulingResponses,
+            ResponseTokenPort tokens,
+            TransactionRunnerPort transactionRunner,
+            ClockProvider clock
+    ) {
+        return new RespondNotificationUseCase(notifications, schedulingResponses, tokens, transactionRunner, clock);
     }
 }

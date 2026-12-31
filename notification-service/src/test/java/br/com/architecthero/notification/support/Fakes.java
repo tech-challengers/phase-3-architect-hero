@@ -4,7 +4,10 @@ import br.com.architecthero.commons.application.ClockProvider;
 import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.notification.domain.enums.EmailType;
 import br.com.architecthero.notification.domain.model.EmailDelivery;
+import br.com.architecthero.notification.domain.exception.OptimisticConflictException;
 import br.com.architecthero.notification.domain.model.Notification;
+import br.com.architecthero.notification.domain.model.SchedulingResponse;
+import br.com.architecthero.notification.domain.repository.SchedulingResponseRepositoryPort;
 import br.com.architecthero.notification.domain.repository.EmailDeliveryRepositoryPort;
 import br.com.architecthero.notification.domain.repository.NotificationRepositoryPort;
 import br.com.architecthero.notification.domain.repository.ProcessedEventRepositoryPort;
@@ -59,21 +62,41 @@ public final class Fakes {
 
     public static class InMemoryNotifications implements NotificationRepositoryPort {
         public final Map<UUID, Notification> store = new LinkedHashMap<>();
+        /** Quantas gravações seguintes devem falhar como se outra operação tivesse alterado a notificação. */
+        public int conflictsToSimulate;
 
         @Override
         public Notification save(Notification notification) {
+            if (conflictsToSimulate > 0) {
+                conflictsToSimulate--;
+                throw new OptimisticConflictException("conflito simulado");
+            }
             store.put(notification.getId(), notification);
             return notification;
         }
 
+        /**
+         * Ao simular conflitos, devolve uma cópia: a alteração feita sobre ela some quando a gravação falha,
+         * como o rollback faz no banco.
+         */
         @Override
         public Optional<Notification> findById(UUID id) {
-            return Optional.ofNullable(store.get(id));
+            Notification stored = store.get(id);
+            if (stored == null) {
+                return Optional.empty();
+            }
+            return Optional.of(conflictsToSimulate > 0 ? copyOf(stored) : stored);
         }
 
         @Override
         public Optional<Notification> findByAppointmentId(UUID appointmentId) {
             return store.values().stream().filter(n -> n.getAppointmentId().equals(appointmentId)).findFirst();
+        }
+
+        private static Notification copyOf(Notification n) {
+            return Notification.restore(n.getId(), n.getAppointmentId(), n.getStartsAt(), n.getAppointmentStatus(),
+                    n.getDetails(), n.getConfirmationStatus(), n.getAbortedBy(), n.getRespondedAt(),
+                    n.getLastEventAt(), n.getCorrelationId(), n.getVersion(), n.getCreatedAt(), n.getUpdatedAt());
         }
     }
 
@@ -132,6 +155,26 @@ public final class Fakes {
         @Override
         public boolean register(UUID eventId, UUID appointmentId, Instant processedAt) {
             return ids.add(eventId);
+        }
+    }
+
+    public static class InMemorySchedulingResponses implements SchedulingResponseRepositoryPort {
+        public final Map<UUID, SchedulingResponse> store = new LinkedHashMap<>();
+
+        @Override
+        public SchedulingResponse save(SchedulingResponse response) {
+            store.put(response.getId(), response);
+            return response;
+        }
+
+        @Override
+        public Optional<SchedulingResponse> findById(UUID id) {
+            return Optional.ofNullable(store.get(id));
+        }
+
+        @Override
+        public Optional<SchedulingResponse> findByNotificationId(UUID notificationId) {
+            return store.values().stream().filter(r -> r.getNotificationId().equals(notificationId)).findFirst();
         }
     }
 }

@@ -23,10 +23,16 @@ class SmtpNotificationSenderTest extends AbstractIntegrationTest {
     private final MailpitClient mailpit = new MailpitClient(mailpitApi());
 
     private NotificationMessage message(String recipient, String patientName, String beneficiaryName) {
-        return new NotificationMessage(EmailType.CONFIRMACAO, recipient, patientName, beneficiaryName,
+        return message(EmailType.CONFIRMACAO, recipient, patientName, beneficiaryName,
+                "http://localhost:8084/api/v1/notifications/abc?token=xyz");
+    }
+
+    private NotificationMessage message(EmailType type, String recipient, String patientName,
+                                        String beneficiaryName, String link) {
+        return new NotificationMessage(type, recipient, patientName, beneficiaryName,
                 ZonedDateTime.of(2026, 3, 20, 10, 30, 0, 0, ZoneId.of("America/Sao_Paulo")),
                 "Dra. Ana Souza", "Unidade Centro", "Rua das Flores, 100 - Centro, São Paulo/SP, CEP 01001000",
-                "unidade@example.test", "http://localhost:8084/api/v1/notifications/abc?token=xyz");
+                "unidade@example.test", link);
     }
 
     private JsonNode sendAndFetch(NotificationMessage message) {
@@ -80,5 +86,45 @@ class SmtpNotificationSenderTest extends AbstractIntegrationTest {
         String html = mail.path("HTML").asString();
         assertThat(html).doesNotContain("<script>").doesNotContain("<b>Negrito</b>");
         assertThat(html).contains("&lt;script&gt;alert(1)&lt;/script&gt;").contains("&lt;b&gt;Negrito&lt;/b&gt;");
+    }
+
+    @Test
+    void pendingReminderCarriesTheDataAndTheLinkToRespond() {
+        String recipient = "lembrete-" + UUID.randomUUID() + "@example.test";
+        JsonNode mail = sendAndFetch(message(EmailType.LEMBRETE, recipient, "Maria Paciente", "Maria Paciente",
+                "http://localhost:8084/api/v1/notifications/abc?token=xyz"));
+
+        assertThat(mail.path("Subject").asString()).isEqualTo("Lembrete da sua consulta");
+        for (String body : new String[]{mail.path("HTML").asString(), mail.path("Text").asString()}) {
+            assertThat(body).contains("Maria Paciente", "20/03/2026", "10:30", "Dra. Ana Souza", "Unidade Centro",
+                    "http://localhost:8084/api/v1/notifications/abc?token=xyz");
+        }
+    }
+
+    @Test
+    void confirmedReminderCarriesTheUnitContactInsteadOfTheLink() {
+        String recipient = "lembrete-confirmada-" + UUID.randomUUID() + "@example.test";
+        JsonNode mail = sendAndFetch(message(EmailType.LEMBRETE, recipient, "Maria Paciente", "Maria Paciente", null));
+
+        for (String body : new String[]{mail.path("HTML").asString(), mail.path("Text").asString()}) {
+            assertThat(body).contains("unidade@example.test", "20/03/2026").doesNotContain("token=");
+        }
+    }
+
+    @Test
+    void reminderEscapesHtmlInNames() {
+        String recipient = "lembrete-html-" + UUID.randomUUID() + "@example.test";
+        JsonNode mail = sendAndFetch(message(EmailType.LEMBRETE, recipient, "<script>x</script>", "Maria", null));
+        assertThat(mail.path("HTML").asString()).doesNotContain("<script>x</script>").contains("&lt;script&gt;");
+    }
+
+    @Test
+    void confirmationWithoutLinkShowsTheUnitContactInstead() {
+        String recipient = "confirmacao-sem-link-" + UUID.randomUUID() + "@example.test";
+        JsonNode mail = sendAndFetch(message(EmailType.CONFIRMACAO, recipient, "Maria Paciente", "Maria Paciente", null));
+
+        for (String body : new String[]{mail.path("HTML").asString(), mail.path("Text").asString()}) {
+            assertThat(body).contains("unidade@example.test").doesNotContain("token=");
+        }
     }
 }

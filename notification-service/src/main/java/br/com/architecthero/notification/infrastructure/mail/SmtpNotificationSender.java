@@ -2,7 +2,6 @@ package br.com.architecthero.notification.infrastructure.mail;
 
 import br.com.architecthero.notification.application.model.NotificationMessage;
 import br.com.architecthero.notification.application.port.NotificationSenderPort;
-import br.com.architecthero.notification.domain.enums.EmailType;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -33,8 +32,19 @@ public class SmtpNotificationSender implements NotificationSenderPort {
 
     @Override
     public void send(NotificationMessage message) {
-        if (message.type() != EmailType.CONFIRMACAO) {
-            throw new UnsupportedOperationException("Tipo de e-mail ainda não suportado: " + message.type());
+        String template;
+        String subject;
+        switch (message.type()) {
+            case CONFIRMACAO -> {
+                template = "confirmation";
+                subject = "Confirme sua consulta";
+            }
+            case LEMBRETE -> {
+                template = "reminder";
+                subject = "Lembrete da sua consulta";
+            }
+            default -> throw new UnsupportedOperationException(
+                    "Tipo de e-mail ainda não suportado: " + message.type());
         }
         Context context = new Context(PT_BR);
         context.setVariable("patientName", message.patientName());
@@ -47,15 +57,16 @@ public class SmtpNotificationSender implements NotificationSenderPort {
         context.setVariable("unitName", message.unitName());
         context.setVariable("unitAddress", message.unitAddress());
         context.setVariable("responseLink", message.responseLink());
+        context.setVariable("unitContactEmail", message.unitContactEmail());
 
-        String html = templateEngine.process("confirmation.html", context);
-        String text = templateEngine.process("confirmation.txt", context);
+        String html = templateEngine.process(template + ".html", context);
+        String text = templateEngine.process(template + ".txt", context);
         try {
             MimeMessage mime = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mime, true, StandardCharsets.UTF_8.name());
             helper.setFrom(from);
             helper.setTo(message.recipient());
-            helper.setSubject("Confirme sua consulta");
+            helper.setSubject(subject);
             helper.setText(text, html);
             mailSender.send(mime);
         } catch (MessagingException ex) {

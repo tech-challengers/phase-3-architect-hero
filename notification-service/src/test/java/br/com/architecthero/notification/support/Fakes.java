@@ -144,6 +144,20 @@ public final class Fakes {
             }
         }
 
+        @Override
+        public List<UUID> findDueReminderIds(Instant now, int limit) {
+            return store.values().stream()
+                    .filter(e -> e.getType() == EmailType.LEMBRETE)
+                    .filter(e -> (e.getStatus() == br.com.architecthero.notification.domain.enums.EmailStatus.PENDENTE
+                            && !e.getDueAt().isAfter(now))
+                            || (e.getStatus() == br.com.architecthero.notification.domain.enums.EmailStatus.ENVIANDO
+                            && e.getLeaseUntil() != null && !e.getLeaseUntil().isAfter(now)))
+                    .sorted(java.util.Comparator.comparing(EmailDelivery::getDueAt))
+                    .limit(limit)
+                    .map(EmailDelivery::getId)
+                    .toList();
+        }
+
         public List<EmailDelivery> all() {
             return new ArrayList<>(store.values());
         }

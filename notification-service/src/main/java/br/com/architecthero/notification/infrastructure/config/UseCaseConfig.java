@@ -4,6 +4,8 @@ import br.com.architecthero.commons.application.ClockProvider;
 import br.com.architecthero.commons.application.TransactionRunnerPort;
 import br.com.architecthero.notification.application.port.NotificationSenderPort;
 import br.com.architecthero.notification.application.port.ResponseTokenPort;
+import br.com.architecthero.notification.application.usecase.DispatchRemindersUseCase;
+import br.com.architecthero.notification.application.usecase.GiveUpEmailUseCase;
 import br.com.architecthero.notification.application.usecase.GiveUpEmailsUseCase;
 import br.com.architecthero.notification.application.usecase.ProcessAppointmentEventUseCase;
 import br.com.architecthero.notification.application.usecase.RespondNotificationUseCase;
@@ -108,10 +110,29 @@ public class UseCaseConfig {
     public RespondNotificationUseCase respondNotificationUseCase(
             NotificationRepositoryPort notifications,
             SchedulingResponseRepositoryPort schedulingResponses,
+            EmailDeliveryRepositoryPort emails,
             ResponseTokenPort tokens,
             TransactionRunnerPort transactionRunner,
             ClockProvider clock
     ) {
-        return new RespondNotificationUseCase(notifications, schedulingResponses, tokens, transactionRunner, clock);
+        return new RespondNotificationUseCase(notifications, schedulingResponses, emails, tokens,
+                transactionRunner, clock);
+    }
+
+    @Bean
+    public GiveUpEmailUseCase giveUpEmailUseCase(
+            EmailDeliveryRepositoryPort emails, TransactionRunnerPort transactionRunner, ClockProvider clock
+    ) {
+        return new GiveUpEmailUseCase(emails, transactionRunner, clock);
+    }
+
+    @Bean
+    public DispatchRemindersUseCase dispatchRemindersUseCase(
+            EmailDeliveryRepositoryPort emails,
+            SendEmailUseCase sendEmail,
+            TransactionRunnerPort transactionRunner,
+            ClockProvider clock
+    ) {
+        return new DispatchRemindersUseCase(emails, sendEmail, transactionRunner, clock);
     }
 }

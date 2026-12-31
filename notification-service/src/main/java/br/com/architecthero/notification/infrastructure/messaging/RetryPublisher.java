@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -34,13 +35,32 @@ public class RetryPublisher {
     }
 
     /**
-     * Agenda a próxima tentativa.
+     * Agenda a próxima tentativa de um evento de agendamento.
      *
      * @param failedAttempt número da tentativa que acabou de falhar (1 é o processamento original)
      */
     public void publishRetry(ConsumerRecord<String, String> source, String originalTopic, int failedAttempt,
                              String reason, String correlationId) {
-        ProducerRecord<String, String> record = copy(KafkaTopics.NOTIFICATION_SCHEDULING_RETRY, source);
+        retry(KafkaTopics.NOTIFICATION_SCHEDULING_RETRY, source.key(), source.value(), originalTopic,
+                failedAttempt, reason, correlationId);
+    }
+
+    /** Agenda uma nova tentativa de lembrete. A mensagem é o ID do e-mail. */
+    public void publishReminderRetry(UUID emailId, int failedAttempt, String reason, String correlationId) {
+        retry(KafkaTopics.NOTIFICATION_REMINDER_RETRY, emailId.toString(), emailId.toString(),
+                KafkaTopics.NOTIFICATION_REMINDER_RETRY, failedAttempt, reason, correlationId);
+    }
+
+    /** Nova tentativa de lembrete, a partir da mensagem recebida (mantém chave, valor e tópico de origem). */
+    public void publishReminderRetry(ConsumerRecord<String, String> source, String originalTopic, int failedAttempt,
+                                     String reason, String correlationId) {
+        retry(KafkaTopics.NOTIFICATION_REMINDER_RETRY, source.key(), source.value(), originalTopic,
+                failedAttempt, reason, correlationId);
+    }
+
+    private void retry(String topic, String key, String value, String originalTopic, int failedAttempt,
+                       String reason, String correlationId) {
+        ProducerRecord<String, String> record = new ProducerRecord<>(topic, key, value);
         add(record, RetryHeaders.RETRY_ATTEMPT, String.valueOf(failedAttempt + 1));
         add(record, RetryHeaders.MAX_RETRIES, String.valueOf(policy.maxAttempts()));
         add(record, RetryHeaders.ORIGINAL_TOPIC, originalTopic);

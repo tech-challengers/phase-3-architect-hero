@@ -11,10 +11,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Base dos testes de integração: PostgreSQL, Kafka e Mailpit reais, iniciados uma vez e compartilhados
- * por todas as classes. Os consumers do Kafka ficam desligados por padrão; as classes que testam o fluxo
+ * por todas as classes. Os consumers do Kafka e os jobs agendados ficam desligados por padrão; as classes que testam o fluxo
  * de mensagens os ligam e fecham o contexto ao terminar, para não disputarem as mesmas partições.
  */
-@SpringBootTest(properties = "spring.kafka.listener.auto-startup=false")
+@SpringBootTest(properties = {"spring.kafka.listener.auto-startup=false", "notification.jobs.enabled=false"})
 @ActiveProfiles("local")
 public abstract class AbstractIntegrationTest {
 

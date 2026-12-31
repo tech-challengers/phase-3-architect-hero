@@ -28,4 +28,11 @@ public interface EmailDeliveryRepositoryPort {
      * @return {@code true} se esta chamada obteve a reserva
      */
     boolean tryReserve(UUID id, Instant now, Duration lease);
+
+    /**
+     * Lembretes prontos para envio: {@code PENDENTE} com {@code dueAt} vencido, ou {@code ENVIANDO} com a reserva
+     * vencida. Usa {@code FOR UPDATE SKIP LOCKED}, então duas instâncias não disputam as mesmas linhas.
+     * Precisa ser chamado dentro de uma transação, na qual as linhas devem ser reservadas.
+     */
+    List<UUID> findDueReminderIds(Instant now, int limit);
 }

@@ -6,8 +6,6 @@ import br.com.architecthero.commons.messaging.RetryHeaders;
 import br.com.architecthero.commons.messaging.event.AppointmentEventPayload;
 import br.com.architecthero.commons.messaging.event.EventEnvelope;
 import br.com.architecthero.commons.messaging.event.EventTypes;
-import br.com.architecthero.notification.application.model.NotificationMessage;
-import br.com.architecthero.notification.application.port.NotificationSenderPort;
 import br.com.architecthero.notification.domain.enums.EmailStatus;
 import br.com.architecthero.notification.domain.enums.EmailType;
 import br.com.architecthero.notification.domain.model.EmailDelivery;
@@ -15,6 +13,8 @@ import br.com.architecthero.notification.domain.model.Notification;
 import br.com.architecthero.notification.domain.repository.EmailDeliveryRepositoryPort;
 import br.com.architecthero.notification.domain.repository.NotificationRepositoryPort;
 import br.com.architecthero.notification.support.AbstractIntegrationTest;
+import br.com.architecthero.notification.support.ControllableSender;
+import br.com.architecthero.notification.support.ControllableSenderConfig;
 import br.com.architecthero.notification.support.EventFixtures;
 import br.com.architecthero.notification.support.KafkaListenersReady;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -27,10 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -47,9 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -62,33 +57,9 @@ import static org.awaitility.Awaitility.await;
         "notification.retry.multiplier=2.0",
         "notification.retry.max-delay=1s"
 })
-@Import(RetryFlowTest.ControllableSenderConfig.class)
+@Import(ControllableSenderConfig.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class RetryFlowTest extends AbstractIntegrationTest {
-
-    /** Remetente que falha um número controlado de vezes e registra o que enviou. */
-    static class ControllableSender implements NotificationSenderPort {
-        final AtomicInteger failuresLeft = new AtomicInteger();
-        final Map<String, Integer> sentTo = new ConcurrentHashMap<>();
-
-        @Override
-        public void send(NotificationMessage message) {
-            if (failuresLeft.get() > 0) {
-                failuresLeft.decrementAndGet();
-                throw new IllegalStateException("SMTP fora do ar para " + message.recipient());
-            }
-            sentTo.merge(message.recipient(), 1, Integer::sum);
-        }
-    }
-
-    @TestConfiguration
-    static class ControllableSenderConfig {
-        @Bean
-        @Primary
-        ControllableSender controllableSender() {
-            return new ControllableSender();
-        }
-    }
 
     @Autowired ControllableSender sender;
     @Autowired KafkaTemplate<String, String> kafka;
@@ -104,7 +75,7 @@ class RetryFlowTest extends AbstractIntegrationTest {
     @BeforeEach
     void startDlqConsumer() {
         KafkaListenersReady.awaitAssigned(registry, kafkaAdmin);
-        sender.failuresLeft.set(0);
+        sender.reset();
         dlqConsumer = new KafkaConsumer<>(Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers(),
                 ConsumerConfig.GROUP_ID_CONFIG, "teste-dlq-" + UUID.randomUUID(),

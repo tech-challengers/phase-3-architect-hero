@@ -15,7 +15,10 @@
     <li th:if="${unitName}">Unidade: <strong th:text="${unitName}">Unidade</strong></li>
     <li th:if="${unitAddress}">Endereço: <span th:text="${unitAddress}">Endereço</span></li>
 </ul>
+<th:block th:if="${responseLink}">
 <p>Para confirmar ou abortar a consulta, acesse o link abaixo:</p>
 <p><a th:href="${responseLink}" th:text="${responseLink}">link</a></p>
+</th:block>
+<p th:if="${responseLink == null and unitContactEmail != null}">Dúvidas? Fale com a unidade: <strong th:text="${unitContactEmail}">unidade@exemplo.com</strong></p>
 </body>
 </html>

@@ -30,4 +30,15 @@ public interface EmailDeliverySpringDataRepository extends JpaRepository<EmailDe
                     OR (status = 'ENVIANDO' AND lease_until <= :now))
             """, nativeQuery = true)
     int reserve(@Param("id") UUID id, @Param("now") Instant now, @Param("leaseUntil") Instant leaseUntil);
+
+    @Query(value = """
+            SELECT id FROM email_delivery
+             WHERE type = 'LEMBRETE'
+               AND ((status = 'PENDENTE' AND due_at <= :now)
+                    OR (status = 'ENVIANDO' AND lease_until <= :now))
+             ORDER BY due_at
+             LIMIT :limit
+               FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
+    List<UUID> findDueReminderIds(@Param("now") Instant now, @Param("limit") int limit);
 }

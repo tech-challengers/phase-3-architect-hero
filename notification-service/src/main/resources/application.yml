@@ -53,6 +53,11 @@ notification:
   public-base-url: ${APP_PUBLIC_BASE_URL:}
   # Sem valor padrão: fora do perfil local, o serviço não sobe sem estes segredos.
   token-secret: ${NOTIFICATION_TOKEN_SECRET:}
+  jobs:
+    enabled: ${NOTIFICATION_JOBS_ENABLED:true}
+  reminders:
+    poll-interval: ${NOTIFICATION_REMINDERS_POLL_INTERVAL:PT1M}
+    initial-delay: ${NOTIFICATION_REMINDERS_INITIAL_DELAY:PT10S}
   retry:
     max-attempts: ${NOTIFICATION_RETRY_MAX_ATTEMPTS:8}
     initial-delay: ${NOTIFICATION_RETRY_INITIAL_DELAY:30s}

@@ -11,8 +11,10 @@ import br.com.architecthero.notification.application.model.RespondResult;
 import br.com.architecthero.notification.application.model.ResponseAction;
 import br.com.architecthero.notification.application.port.ResponseTokenPort;
 import br.com.architecthero.notification.domain.exception.OptimisticConflictException;
+import br.com.architecthero.notification.domain.model.EmailDelivery;
 import br.com.architecthero.notification.domain.model.Notification;
 import br.com.architecthero.notification.domain.model.SchedulingResponse;
+import br.com.architecthero.notification.domain.repository.EmailDeliveryRepositoryPort;
 import br.com.architecthero.notification.domain.repository.NotificationRepositoryPort;
 import br.com.architecthero.notification.domain.repository.SchedulingResponseRepositoryPort;
 
@@ -36,6 +38,7 @@ public class RespondNotificationUseCase
 
     private final NotificationRepositoryPort notifications;
     private final SchedulingResponseRepositoryPort schedulingResponses;
+    private final EmailDeliveryRepositoryPort emails;
     private final ResponseTokenPort tokens;
     private final TransactionRunnerPort transactionRunner;
     private final ClockProvider clock;
@@ -43,12 +46,14 @@ public class RespondNotificationUseCase
     public RespondNotificationUseCase(
             NotificationRepositoryPort notifications,
             SchedulingResponseRepositoryPort schedulingResponses,
+            EmailDeliveryRepositoryPort emails,
             ResponseTokenPort tokens,
             TransactionRunnerPort transactionRunner,
             ClockProvider clock
     ) {
         this.notifications = notifications;
         this.schedulingResponses = schedulingResponses;
+        this.emails = emails;
         this.tokens = tokens;
         this.transactionRunner = transactionRunner;
         this.clock = clock;
@@ -89,9 +94,22 @@ public class RespondNotificationUseCase
                     ? AppointmentStatus.CONFIRMADO : AppointmentStatus.CANCELADO;
             schedulingResponses.save(SchedulingResponse.create(
                     UuidGenerator.generate(), notification.getId(), response, now));
+            if (command.action() == ResponseAction.ABORT) {
+                discardUnsentEmails(notification, now);
+            }
         }
         return new RespondResult(notification.getId(), notification.getAppointmentId(),
                 notification.getConfirmationStatus(), notification.getUpdatedAt());
+    }
+
+    /** Abortar remove o lembrete e qualquer e-mail ainda não enviado. Um envio em andamento não é tocado. */
+    private void discardUnsentEmails(Notification notification, Instant now) {
+        for (EmailDelivery delivery : emails.findByNotificationId(notification.getId())) {
+            if (delivery.isWaiting()) {
+                delivery.discard(now);
+                emails.save(delivery);
+            }
+        }
     }
 
     /** Toda recusa leva o contato da unidade, para o paciente saber com quem falar. */

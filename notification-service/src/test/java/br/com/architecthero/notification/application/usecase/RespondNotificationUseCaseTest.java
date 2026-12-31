@@ -6,7 +6,10 @@ import br.com.architecthero.commons.domain.exception.ConflictException;
 import br.com.architecthero.commons.domain.exception.EntityNotFoundException;
 import br.com.architecthero.notification.application.model.RespondResult;
 import br.com.architecthero.notification.application.model.ResponseAction;
+import br.com.architecthero.notification.domain.enums.EmailStatus;
+import br.com.architecthero.notification.domain.enums.EmailType;
 import br.com.architecthero.notification.domain.exception.OptimisticConflictException;
+import br.com.architecthero.notification.domain.model.EmailDelivery;
 import br.com.architecthero.notification.domain.model.AppointmentDetails;
 import br.com.architecthero.notification.domain.model.Notification;
 import br.com.architecthero.notification.domain.model.SchedulingResponse;
@@ -33,6 +36,7 @@ class RespondNotificationUseCaseTest {
     private Fakes.MutableClock clock;
     private Fakes.InMemoryNotifications notifications;
     private Fakes.InMemorySchedulingResponses responses;
+    private Fakes.InMemoryEmails emails;
     private RespondNotificationUseCase useCase;
     private Notification notification;
 
@@ -41,7 +45,8 @@ class RespondNotificationUseCaseTest {
         clock = new Fakes.MutableClock(NOW);
         notifications = new Fakes.InMemoryNotifications();
         responses = new Fakes.InMemorySchedulingResponses();
-        useCase = new RespondNotificationUseCase(notifications, responses, tokens,
+        emails = new Fakes.InMemoryEmails();
+        useCase = new RespondNotificationUseCase(notifications, responses, emails, tokens,
                 new Fakes.DirectTransactionRunner(), clock);
         notification = notifications.save(Notification.create(UUID.randomUUID(), UUID.randomUUID(), STARTS_AT,
                 AppointmentStatus.AGENDADO,
@@ -153,5 +158,46 @@ class RespondNotificationUseCaseTest {
         notifications.conflictsToSimulate = 10;
         assertThatThrownBy(() -> respond(ResponseAction.CONFIRM)).isInstanceOf(OptimisticConflictException.class);
         assertThat(responses.store).isEmpty();
+    }
+
+    private EmailDelivery reminder() {
+        return emails.save(EmailDelivery.create(UUID.randomUUID(), notification.getId(), EmailType.LEMBRETE,
+                STARTS_AT.minus(Duration.ofHours(24)), UUID.randomUUID(), NOW));
+    }
+
+    @Test
+    void ca05_abortingRemovesTheReminderAndAnyUnsentEmail() {
+        EmailDelivery reminder = reminder();
+        EmailDelivery waitingRetry = emails.save(EmailDelivery.create(UUID.randomUUID(), notification.getId(),
+                EmailType.CONFIRMACAO, NOW, UUID.randomUUID(), NOW));
+        waitingRetry.reserve(NOW, Duration.ofMinutes(2));
+        waitingRetry.markRetryPending("MailSendException", NOW);
+
+        respond(ResponseAction.ABORT);
+
+        assertThat(reminder.getStatus()).isEqualTo(EmailStatus.DESCARTADO);
+        assertThat(waitingRetry.getStatus()).isEqualTo(EmailStatus.DESCARTADO);
+    }
+
+    @Test
+    void abortingDoesNotTouchEmailsThatWereSentOrAreBeingSent() {
+        EmailDelivery sent = emails.save(EmailDelivery.create(UUID.randomUUID(), notification.getId(),
+                EmailType.CONFIRMACAO, NOW, UUID.randomUUID(), NOW));
+        sent.reserve(NOW, Duration.ofMinutes(2));
+        sent.markSent(NOW);
+        EmailDelivery sending = reminder();
+        sending.reserve(NOW.plus(Duration.ofDays(2)), Duration.ofMinutes(2));
+
+        respond(ResponseAction.ABORT);
+
+        assertThat(sent.getStatus()).isEqualTo(EmailStatus.ENVIADO);
+        assertThat(sending.getStatus()).isEqualTo(EmailStatus.ENVIANDO);
+    }
+
+    @Test
+    void confirmingKeepsTheReminder() {
+        EmailDelivery reminder = reminder();
+        respond(ResponseAction.CONFIRM);
+        assertThat(reminder.getStatus()).isEqualTo(EmailStatus.PENDENTE);
     }
 }

@@ -1,6 +1,6 @@
 package br.com.architecthero.notification.application.model;
 
-public record SendEmailResult(Outcome outcome, String error) {
+public record SendEmailResult(Outcome outcome, String error, String correlationId) {
 
     public enum Outcome {
         /** E-mail enviado. */
@@ -14,19 +14,20 @@ public record SendEmailResult(Outcome outcome, String error) {
     }
 
     public static SendEmailResult sent() {
-        return new SendEmailResult(Outcome.SENT, null);
+        return new SendEmailResult(Outcome.SENT, null, null);
     }
 
     public static SendEmailResult discarded() {
-        return new SendEmailResult(Outcome.DISCARDED, null);
+        return new SendEmailResult(Outcome.DISCARDED, null, null);
     }
 
     public static SendEmailResult skipped() {
-        return new SendEmailResult(Outcome.SKIPPED, null);
+        return new SendEmailResult(Outcome.SKIPPED, null, null);
     }
 
-    public static SendEmailResult failed(String error) {
-        return new SendEmailResult(Outcome.FAILED, error);
+    /** O {@code correlationId} da notificação acompanha a falha, para a nova tentativa manter o rastro. */
+    public static SendEmailResult failed(String error, String correlationId) {
+        return new SendEmailResult(Outcome.FAILED, error, correlationId);
     }
 
     public boolean isFailure() {
